@@ -1,0 +1,58 @@
+/* ==========================================================================
+   Sound & Sight — design tokens
+   Two riso inks (red for Sound, blue for Sight) on warm newsprint.
+   ========================================================================== */
+
+:root {
+  /* Paper & ink */
+  --paper: #efe6d2;
+  --paper-2: #e7dcc4;
+  --paper-3: #dccfb2;
+  --ink: #1d1b18;
+  --ink-2: #48433b;
+  --ink-3: #6b6458;
+
+  /* Riso inks. The *-ink variants pass 4.5:1 against paper for text. */
+  --sound: #d63e26;
+  --sound-ink: #b02e19;
+  --sight: #2b5fb4;
+  --sight-ink: #1f4a8f;
+  --marker: #f2c230;
+
+  /* Type */
+  --font-display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+
+  --text-xs: 0.6875rem;
+  --text-sm: 0.8125rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.25rem;
+
+  /* Space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --section: clamp(3.5rem, 8vw, 7rem);
+
+  /* Print-shop details */
+  --radius: 3px;
+  --rule: 2px solid var(--ink);
+  --shadow-sm: 3px 3px 0 var(--ink);
+  --shadow: 5px 5px 0 var(--ink);
+  --shadow-lg: 8px 8px 0 var(--ink);
+  --halftone: radial-gradient(currentColor 1.1px, transparent 1.5px);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.3, 1.4, 0.5, 1);
+
+  --content: 1200px;
+  --header-h: 6.25rem;
+}

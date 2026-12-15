@@ -522,6 +522,29 @@
   background: var(--marker);
 }
 
+.toast__text {
+  flex: 1;
+}
+
+.toast__action {
+  flex: none;
+  padding: 0.35rem 0.7rem;
+  background: var(--marker);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.toast__action:hover {
+  background: var(--paper);
+}
+
 .toast--error {
   box-shadow: 4px 4px 0 var(--sound);
 }

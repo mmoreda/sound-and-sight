@@ -13,18 +13,6 @@ const ROOMS = {
       "Upcoming shows near you, scored against your taste",
     ],
   },
-  wall: {
-    title: "Stub Wall",
-    tone: null,
-    kicker: "Your history",
-    heading: "Stub wall",
-    lede: "Every show and exhibit you've been to, pinned up as a ticket stub. Flip one over for your notes; your ratings tune every recommendation.",
-    items: [
-      "Log a concert or a museum visit in seconds",
-      "Rate it, tag it, flip the stub for your notes",
-      "Ratings feed back into both sets of picks",
-    ],
-  },
 };
 
 export function soon(key) {

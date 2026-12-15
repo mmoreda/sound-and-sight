@@ -2,7 +2,7 @@
 // taste card, each with the reasons it ranked where it did.
 
 import { store, uid } from "../store.js";
-import { esc, toast, stars } from "../ui.js";
+import { esc, toast, stars, localToday } from "../ui.js";
 import { loadPlaces, loadOsm, mergeOsm } from "../sight/places.js";
 import { rankPlaces } from "../sight/score.js";
 import { KIND_LABEL, KINDS } from "../sight/classify.js";
@@ -339,7 +339,7 @@ function rate(placeId, rating, host) {
       draft.sight.log.unshift({
         id: uid(),
         place: place.name,
-        date: new Date().toISOString().slice(0, 10),
+        date: localToday(),
         kind: place.primary,
         city: draft.home?.city ?? "",
         free: place.fee === false,

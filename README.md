@@ -22,7 +22,22 @@ Plain HTML, CSS and JavaScript modules. No build step.
 - [Ticketmaster Discovery API](https://developer.ticketmaster.com/): upcoming events
 - [Last.fm API](https://www.last.fm/api): artist tags, images, similar artists
 - [OpenStreetMap Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) and [Wikidata](https://www.wikidata.org/): museums and galleries
-- [The Met Collection API](https://metmuseum.github.io/) and [Art Institute of Chicago API](https://api.artic.edu/docs/): artworks
+- [Art Institute of Chicago API](https://api.artic.edu/docs/): the artworks in the Sight picture quiz. Public-domain backup copies ship in `assets/quiz/`.
+- [Wikipedia REST API](https://en.wikipedia.org/api/rest_v1/): the "wall label" summary for each place
+- [Nominatim](https://nominatim.org/): city search and reverse geocoding
+
+## Project layout
+
+```
+css/   tokens, base, components, layout, then one file per page or feature
+js/
+  app.js        router
+  store.js      profile in localStorage
+  api/          one module per external API, plus a shared fetch helper
+  sight/        Sight quiz artworks, place classification, scoring
+  components/   reusable UI (location picker)
+  views/        one module per page
+```
 
 ## Running locally
 

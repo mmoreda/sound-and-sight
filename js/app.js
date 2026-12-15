@@ -5,6 +5,8 @@ import { bindActions } from "./actions.js";
 import { plural } from "./ui.js";
 import home from "./views/home.js";
 import profile from "./views/profile.js";
+import sight from "./views/sight.js";
+import sightQuiz from "./views/sight-quiz.js";
 import { soon, notFound } from "./views/soon.js";
 
 const SITE = "Sound & Sight";
@@ -12,7 +14,8 @@ const SITE = "Sound & Sight";
 const routes = {
   "/": home,
   "/sound": soon("sound"),
-  "/sight": soon("sight"),
+  "/sight": sight,
+  "/sight/quiz": sightQuiz,
   "/wall": soon("wall"),
   "/profile": profile,
 };
@@ -36,7 +39,7 @@ function render({ navigated = false } = {}) {
 
   const draw = () => {
     main.innerHTML = view.render({ profile: store.get() });
-    view.mount?.(main);
+    view.mount?.(main, { navigated });
 
     if (navigated) {
       window.scrollTo(0, 0);
@@ -56,7 +59,8 @@ function render({ navigated = false } = {}) {
 
   document.title = path === "/" ? `${SITE} — ${view.title}` : `${view.title} — ${SITE}`;
   navLinks.forEach((link) => {
-    if (link.dataset.route === path) link.setAttribute("aria-current", "page");
+    const route = link.dataset.route;
+    if (path === route || path.startsWith(`${route}/`)) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
   setMenu(false);

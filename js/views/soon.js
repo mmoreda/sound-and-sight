@@ -13,18 +13,6 @@ const ROOMS = {
       "Upcoming shows near you, scored against your taste",
     ],
   },
-  sight: {
-    title: "Sight",
-    tone: "sight",
-    kicker: "Side B · Museums & galleries",
-    heading: "Sight",
-    lede: "A picture quiz built from real museum collections, then a list of museums and galleries near you picked to match it.",
-    items: [
-      "The Sight diagnostic: tap the artworks that stop you",
-      "Interests, pace and budget in one taste card",
-      "Museums and galleries near you, with reasons",
-    ],
-  },
   wall: {
     title: "Stub Wall",
     tone: null,

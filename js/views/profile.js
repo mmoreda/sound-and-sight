@@ -85,7 +85,7 @@ function sightCard(p) {
       "sight",
       "No Sight taste yet",
       "Tap the artworks and objects that pull you in, then tell us how you like to wander.",
-      "#/sight"
+      "#/sight/quiz"
     )}</article>`;
   }
 

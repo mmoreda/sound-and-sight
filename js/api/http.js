@@ -12,7 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-function readCache(key, maxAgeMs) {
+export function readCache(key, maxAgeMs) {
   try {
     const raw = localStorage.getItem(CACHE_PREFIX + key);
     if (!raw) return null;
@@ -23,7 +23,7 @@ function readCache(key, maxAgeMs) {
   }
 }
 
-function writeCache(key, data) {
+export function writeCache(key, data) {
   try {
     localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), data }));
   } catch {

@@ -1,0 +1,639 @@
+// Sound: who to see next (artists traced from the ones you love, each with a
+// 30-second preview) and where to go (live-music rooms near home).
+
+import { store, uid } from "../store.js";
+import { esc, toast, stars, plural } from "../ui.js";
+import { seedsFrom, seedSignature, gather, rank, fansText } from "../sound/recommend.js";
+import { loadWikidataVenues, loadOsmVenues, mergeVenues, rankVenues, unlistedRooms } from "../sound/venues.js";
+import { GENRE_LABEL } from "../sound/genres.js";
+import { player } from "../sound/player.js";
+import { artistSearchHTML, bindArtistSearch } from "../components/artist-search.js";
+import { locationPickerHTML, bindLocationPicker } from "../components/location-picker.js";
+import { VENUE_SIZES, label } from "../taxonomy.js";
+
+const KM_PER_MI = 1.609;
+
+const ui = { tab: "artists", crateOpen: false, shown: 8, size: "all" };
+
+// Recommendations: "loading" (first time), "refreshing" (old list still shown), "ready", "empty", "error".
+let recs = { status: "idle", sig: null, candidates: [], progress: null, missed: [], error: null };
+let rooms = { status: "idle", key: null, venues: [], osm: "pending", error: null };
+
+const host = (name) => document.querySelector(`[data-sound-host="${name}"]`);
+
+// ---------- Intro (no quiz yet) ----------
+
+function intro() {
+  return `
+    <section class="page-head wrap">
+      <p class="kicker">Side A · Live music</p>
+      <h1>Sound</h1>
+      <p class="page-head__lede">Tell us who you love and how you like a show. We'll trace who to see next, play you thirty seconds of each, and point you at the rooms near home worth the ticket.</p>
+    </section>
+    <section class="wrap sight-intro">
+      <ol class="soon__list">
+        <li><span>01</span>Fill your crate with artists you love</li>
+        <li><span>02</span>Tell us your genres, energy and favorite size of room</li>
+        <li><span>03</span>Hear your picks, each with the reasons it made the list</li>
+      </ol>
+      <article class="stub">
+        <div class="stub__main">
+          <p class="kicker">About two minutes</p>
+          <h2>Take the Sound diagnostic</h2>
+          <p>Seven short screens. Shows you rate on your stub wall sharpen it over time.</p>
+          <div class="sight-intro__actions">
+            <a class="btn btn--sound" href="#/sound/quiz">Start the quiz <span class="arrow" aria-hidden="true">→</span></a>
+            <button class="btn btn--ghost btn--small" type="button" data-action="load-demo">Or load the demo</button>
+          </div>
+        </div>
+        <div class="stub__tear" aria-hidden="true"><span>Admit one</span></div>
+      </article>
+    </section>`;
+}
+
+// ---------- Header, crate and tabs ----------
+
+function crateHTML(p) {
+  const list = p.sound.favorites;
+  return `
+    <div id="sound-crate" class="sound-crate" ${ui.crateOpen ? "" : "hidden"}>
+      ${artistSearchHTML({ idPrefix: "crate-artist" })}
+      <div class="crate">
+        <p class="field__label">In your crate · ${list.length}</p>
+        <ul class="crate__list" role="list">
+          ${list
+            .map(
+              (f) => `
+            <li class="crate__item">
+              ${f.picture ? `<img src="${esc(f.picture)}" alt="" width="40" height="40">` : `<span class="crate__ph" aria-hidden="true">${esc(f.name[0])}</span>`}
+              <span>${esc(f.name)}</span>
+              <button type="button" class="crate__remove" data-unfav="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button>
+            </li>`
+            )
+            .join("")}
+        </ul>
+      </div>
+    </div>`;
+}
+
+function headerHTML(p) {
+  const q = p.sound.quiz;
+  return `
+    <section class="page-head wrap sight-head">
+      <p class="kicker">Sound${p.home ? ` · near ${esc(p.home.city)}` : ""}</p>
+      <h1>Who to see next</h1>
+      <div class="sight-head__taste">
+        <ul class="chips">
+          ${q.genres.map((g) => `<li class="chip chip--fill">${esc(GENRE_LABEL[g] ?? g)}</li>`).join("")}
+          ${q.venueSizes.map((s) => `<li class="chip">${esc(label(VENUE_SIZES, s))}</li>`).join("")}
+        </ul>
+        <div class="sight-head__actions">
+          <button class="btn btn--ghost btn--small" type="button" data-toggle-crate aria-expanded="${ui.crateOpen}" aria-controls="sound-crate">Edit my crate (${p.sound.favorites.length})</button>
+          <a class="btn btn--ghost btn--small" href="#/sound/quiz">Retake quiz</a>
+        </div>
+      </div>
+      ${crateHTML(p)}
+    </section>`;
+}
+
+function tabsHTML() {
+  const tab = (key, text) => `
+    <button class="sound-tab" type="button" role="tab" id="tab-${key}" aria-controls="panel-${key}"
+            aria-selected="${ui.tab === key}" tabindex="${ui.tab === key ? 0 : -1}" data-tab="${key}">${text}</button>`;
+  return `
+    <div class="wrap">
+      <div class="sound-tabs" role="tablist" aria-label="Sound results">
+        ${tab("artists", "Who to see")}
+        ${tab("venues", "Where to go")}
+      </div>
+    </div>`;
+}
+
+// ---------- Artist cards ----------
+
+function matchBadge(score) {
+  return `
+    <div class="match-badge" style="--score:${score}" role="img" aria-label="${score}% match">
+      <span class="match-badge__num">${score}</span><span class="match-badge__label">match</span>
+    </div>`;
+}
+
+function playButton(c) {
+  const st = player.state();
+  const on = st.key === String(c.artist.id);
+  const track = c.tracks?.[0];
+  const title = track?.title ?? "a preview";
+  return `
+    <button class="play${on && st.playing ? " is-playing" : ""}" type="button" data-play="${c.artist.id}"
+            aria-pressed="${on && st.playing}" aria-label="Play ${esc(title)} by ${esc(c.artist.name)}"
+            style="--progress:${on ? st.progress : 0}">
+      <svg class="play__icon play__icon--play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+      <svg class="play__icon play__icon--pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+    </button>`;
+}
+
+const tourUrl = (name) => `https://www.songkick.com/search?type=artists&query=${encodeURIComponent(name)}`;
+
+function artistCard(c, { featured = false } = {}) {
+  const a = c.artist;
+  const track = c.tracks?.[0];
+  const st = player.state();
+  const spinning = st.key === String(a.id) && st.playing;
+  return `
+    <article class="poster${featured ? " poster--featured" : ""}${spinning ? " is-spinning" : ""}" data-artist-card="${a.id}">
+      <div class="poster__art">
+        <span class="poster__vinyl" aria-hidden="true"><span style="background-image:url('${esc(track?.cover ?? a.picture ?? "")}')"></span></span>
+        <figure class="poster__photo">
+          ${a.pictureBig || a.picture ? `<img src="${esc(featured ? a.pictureBig ?? a.picture : a.picture)}" alt="" loading="lazy" width="250" height="250">` : ""}
+        </figure>
+        ${matchBadge(c.score)}
+        ${playButton(c)}
+      </div>
+      <div class="poster__body">
+        <p class="poster__tier mono">${esc(label(VENUE_SIZES, c.tier))}-sized · ${fansText(a.fans)} fans</p>
+        <h3>${esc(a.name)}</h3>
+        ${track ? `<p class="poster__track"><span class="mono">Side A</span> “${esc(track.title)}”${track.album ? ` <span class="poster__album">from ${esc(track.album)}</span>` : ""}</p>` : ""}
+        ${c.reasons.length ? `<ul class="reasons" aria-label="Why it's here">${c.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
+        <div class="poster__actions">
+          <button class="btn btn--small" type="button" data-fav="${a.id}">+ Add to crate</button>
+          <button class="btn btn--ghost btn--small" type="button" data-skip="${a.id}">Not for me</button>
+        </div>
+        <ul class="poster__links">
+          <li><a href="${tourUrl(a.name)}" target="_blank" rel="noopener">Tour dates ↗</a></li>
+          <li><a href="${esc(a.link)}" target="_blank" rel="noopener">Full songs on Deezer ↗</a></li>
+        </ul>
+      </div>
+    </article>`;
+}
+
+function loadingHTML() {
+  const pr = recs.progress;
+  const text = !pr
+    ? "Pulling records…"
+    : pr.phase === "seeds"
+      ? `Tracing your crate: ${pr.done} of ${pr.total} artists`
+      : `Cueing up previews: ${pr.done} of ${pr.total}`;
+  const pct = pr?.total ? Math.round(((pr.phase === "seeds" ? 0 : 50) + (pr.done / pr.total) * 50)) : 5;
+  return `
+    <div class="sound-loading" aria-busy="true">
+      <div class="sound-loading__record" aria-hidden="true"></div>
+      <div>
+        <p class="mono" data-progress-text role="status">${esc(text)}</p>
+        <div class="sound-loading__bar" aria-hidden="true"><span data-progress-bar style="width:${pct}%"></span></div>
+      </div>
+    </div>`;
+}
+
+function artistsBody(p) {
+  if (recs.status === "empty") {
+    return `
+      <div class="notice">
+        <p><strong>Your crate is empty.</strong> Add a few artists you love and we'll trace who to see next.</p>
+        <button class="btn btn--small" type="button" data-toggle-crate>Fill my crate</button>
+      </div>`;
+  }
+  if (recs.status === "error") {
+    return `
+      <article class="stub sight-error">
+        <div class="stub__main">
+          <p class="kicker">Needle skipped</p>
+          <h2>Couldn't reach Deezer</h2>
+          <p>${esc(recs.error)} It's a free public service and sometimes gets busy.</p>
+          <button class="btn btn--sound btn--small" type="button" data-retry>Try again</button>
+        </div>
+        <div class="stub__tear" aria-hidden="true"><span>Back soon</span></div>
+      </article>`;
+  }
+  if (recs.status === "loading" || recs.status === "idle") return loadingHTML();
+
+  // Anyone you've since added, logged or skipped drops out right away.
+  const hide = [...p.sound.skipped, ...p.sound.favorites.map((f) => f.name), ...p.sound.log.map((s) => s.artist)];
+  const ranked = rank(recs.candidates, p.sound.quiz, hide);
+  if (!ranked.length) {
+    return `<div class="notice"><p><strong>We've run out of new names.</strong> Add more artists to your crate to widen the search.</p></div>`;
+  }
+  const [top, ...rest] = ranked;
+  return `
+    ${recs.status === "refreshing" ? `<p class="sight-note mono"><span class="pulse" aria-hidden="true"></span>Re-tracing your crate…</p>` : ""}
+    ${recs.missed.length ? `<p class="sight-note mono">Couldn't find ${esc(recs.missed.join(", "))} on Deezer.</p>` : ""}
+    <p class="kicker sight-top-label">Top pick for you</p>
+    ${artistCard(top, { featured: true })}
+    <div class="poster-grid">${rest.slice(0, ui.shown).map((c) => artistCard(c)).join("")}</div>
+    ${rest.length > ui.shown ? `<p class="sight-more"><button class="btn btn--ghost" type="button" data-show-more>Show ${Math.min(8, rest.length - ui.shown)} more</button></p>` : ""}
+    <p class="sight-credit mono">Related artists, photos and previews from Deezer · Backup previews from iTunes · Traced from ${plural(seedsFrom(p).filter((s) => s.weight > 0).length, "artist")} you love</p>`;
+}
+
+// ---------- Venues ----------
+
+function roomRow(r) {
+  const v = r.venue;
+  const mapUrl = v.location
+    ? `https://www.openstreetmap.org/?mlat=${v.location.lat}&mlon=${v.location.lon}#map=17/${v.location.lat}/${v.location.lon}`
+    : null;
+  const facts = [
+    label(VENUE_SIZES, r.size),
+    v.distanceKm != null ? `${(v.distanceKm / KM_PER_MI).toFixed(1)} mi` : null,
+    v.types[0] && !/^(theater|music venue)$/.test(v.types[0]) ? v.types[0] : null,
+    v.source === "log" ? "From your stub wall" : null,
+  ].filter(Boolean);
+  return `
+    <li class="room${r.history ? " is-been" : ""}">
+      <span class="room__score" aria-label="${r.score}% match">${r.score}</span>
+      <div class="room__main">
+        <h3>${esc(v.name)}</h3>
+        <p class="room__facts mono">${facts.map(esc).join(" · ")}</p>
+        ${r.reasons.length ? `<ul class="reasons">${r.reasons.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+      </div>
+      <ul class="room__links">
+        ${v.website ? `<li><a href="${esc(v.website)}" target="_blank" rel="noopener">Calendar ↗</a></li>` : ""}
+        ${v.wikipedia ? `<li><a href="https://en.wikipedia.org/wiki/${encodeURIComponent(v.wikipedia.replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipedia ↗</a></li>` : ""}
+        ${mapUrl ? `<li><a href="${mapUrl}" target="_blank" rel="noopener">Map ↗</a></li>` : ""}
+      </ul>
+    </li>`;
+}
+
+function venuesBody(p) {
+  if (!p.home) {
+    return `
+      <div class="sound-home-picker" data-home-picker>
+        <p>Tell us where home is and we'll find the rooms.</p>
+        ${locationPickerHTML(null, { idPrefix: "sound-home" })}
+      </div>`;
+  }
+  if (rooms.status === "error") {
+    return `<div class="notice"><p><strong>Couldn't load venues.</strong> ${esc(rooms.error)}</p><button class="btn btn--small" type="button" data-retry-rooms>Try again</button></div>`;
+  }
+  if (rooms.status !== "ready") {
+    return `<div class="sound-loading" aria-busy="true"><div class="sound-loading__record" aria-hidden="true"></div><p class="mono" role="status">Checking which rooms have a stage…</p></div>`;
+  }
+
+  // Rooms on your stub wall that the map sources don't list still count.
+  const mine = unlistedRooms(rooms.venues, p).map((h) => ({
+    id: `log:${h.name}`,
+    name: h.name,
+    types: [],
+    capacity: null,
+    distanceKm: null,
+    location: null,
+    website: null,
+    wikipedia: null,
+    source: "log",
+  }));
+  const ranked = rankVenues([...rooms.venues, ...mine], p);
+  const counts = {};
+  ranked.forEach((r) => (counts[r.size] = (counts[r.size] ?? 0) + 1));
+  const list = ranked.filter((r) => ui.size === "all" || r.size === ui.size);
+  const chip = (key, text, n) =>
+    `<button class="filter-chip${ui.size === key ? " is-on" : ""}" type="button" data-size="${key}" aria-pressed="${ui.size === key}">${esc(text)} <span>${n}</span></button>`;
+
+  return `
+    <div class="sight-toolbar" role="toolbar" aria-label="Filter rooms by size">
+      <div class="sight-toolbar__kinds">
+        ${chip("all", "All rooms", ranked.length)}
+        ${Object.keys(VENUE_SIZES).filter((k) => counts[k]).map((k) => chip(k, VENUE_SIZES[k], counts[k])).join("")}
+      </div>
+    </div>
+    ${
+      rooms.osm === "down"
+        ? `<p class="sight-note mono">Wikidata and OpenStreetMap are both busy, so these are just the rooms from your stub wall. <button class="link-button" type="button" data-retry-rooms>Try the map again</button></p>`
+        : rooms.osm === "pending"
+        ? `<p class="sight-note mono"><span class="pulse" aria-hidden="true"></span>Checking OpenStreetMap for smaller clubs…</p>`
+        : rooms.osm === "failed"
+          ? `<p class="sight-note mono">OpenStreetMap was busy, so some small clubs may be missing. Check back later.</p>`
+          : ""
+    }
+    <ol class="rooms">${list.map(roomRow).join("")}</ol>
+    <p class="sight-credit mono">Venues from Wikidata and OpenStreetMap · Within ${p.sound.quiz.radiusMi} miles of ${esc(p.home.city)}</p>`;
+}
+
+// ---------- Listening booth ----------
+
+function boothHTML() {
+  return `
+    <div class="booth" data-booth hidden>
+      <div class="booth__inner wrap">
+        <span class="booth__disc" aria-hidden="true"></span>
+        <p class="booth__now"><span class="mono">Now playing</span> <strong data-booth-title></strong> <span data-booth-artist></span></p>
+        <div class="booth__bar" aria-hidden="true"><span data-booth-progress></span></div>
+        <button class="booth__btn" type="button" data-booth-toggle aria-label="Pause">❚❚</button>
+        <button class="booth__btn" type="button" data-booth-stop aria-label="Stop and close">×</button>
+      </div>
+    </div>`;
+}
+
+let lastKey = null;
+function syncPlayer(st) {
+  document.querySelectorAll("[data-play]").forEach((btn) => {
+    const on = btn.dataset.play === st.key;
+    btn.classList.toggle("is-playing", on && st.playing);
+    btn.classList.toggle("is-loading", on && st.loading);
+    btn.setAttribute("aria-pressed", String(on && st.playing));
+    btn.style.setProperty("--progress", on ? st.progress : 0);
+    btn.closest(".poster")?.classList.toggle("is-spinning", on && st.playing);
+  });
+  const booth = document.querySelector("[data-booth]");
+  if (!booth) return;
+  booth.hidden = !st.key;
+  if (!st.key) return;
+  booth.querySelector("[data-booth-title]").textContent = st.error ? "No preview" : st.title ? `“${st.title}”` : "Loading…";
+  booth.querySelector("[data-booth-artist]").textContent = st.error ? st.error : `by ${st.artist}`;
+  booth.querySelector("[data-booth-progress]").style.width = `${st.progress * 100}%`;
+  const toggle = booth.querySelector("[data-booth-toggle]");
+  toggle.textContent = st.playing ? "❚❚" : "▶";
+  toggle.setAttribute("aria-label", st.playing ? "Pause" : "Play");
+  booth.classList.toggle("is-playing", st.playing);
+  if (st.error && st.key !== lastKey) toast(`${st.artist}: ${st.error}`, { tone: "error" });
+  lastKey = st.error ? st.key : null;
+}
+player.subscribe(syncPlayer);
+
+// ---------- Data ----------
+
+async function ensureRecs(p) {
+  const seeds = seedsFrom(p);
+  const sig = seedSignature(seeds);
+  if (recs.sig === sig && recs.status !== "idle") return;
+  if (!seeds.some((s) => s.weight > 0)) {
+    recs = { ...recs, status: "empty", sig, candidates: [] };
+    paintArtists();
+    return;
+  }
+  // Keep the old list on screen only when the crate grew (e.g. "Add to crate");
+  // a different profile or a smaller crate gets a clean loading state.
+  const names = seeds.map((s) => s.name.toLowerCase());
+  const hadList = recs.candidates.length > 0 && (recs.seedNames ?? []).every((n) => names.includes(n));
+  recs = {
+    ...recs,
+    status: hadList ? "refreshing" : "loading",
+    candidates: hadList ? recs.candidates : [],
+    sig,
+    seedNames: names,
+    progress: null,
+    error: null,
+  };
+  paintArtists();
+
+  const onProgress = (progress) => {
+    if (recs.sig !== sig) return;
+    recs.progress = progress;
+    const text = document.querySelector("[data-progress-text]");
+    const bar = document.querySelector("[data-progress-bar]");
+    if (!text || !bar) return;
+    text.textContent =
+      progress.phase === "seeds"
+        ? `Tracing your crate: ${progress.done} of ${progress.total} artists`
+        : `Cueing up previews: ${progress.done} of ${progress.total}`;
+    bar.style.width = `${(progress.phase === "seeds" ? 0 : 50) + (progress.total ? (progress.done / progress.total) * 50 : 0)}%`;
+  };
+
+  try {
+    const result = await gather(p, seeds, onProgress);
+    if (recs.sig !== sig) return;
+    if (!result.resolvedSeeds) throw new Error("Deezer didn't recognize any of your artists, or didn't answer.");
+    recs = { ...recs, status: "ready", candidates: result.candidates, missed: result.missedSeeds };
+  } catch (err) {
+    if (recs.sig !== sig) return;
+    recs = hadList ? { ...recs, status: "ready" } : { ...recs, status: "error", error: err.message };
+  }
+  paintArtists();
+}
+
+async function ensureRooms(p) {
+  if (!p.home) return;
+  const key = `${p.home.lat},${p.home.lon},${p.sound.quiz.radiusMi}`;
+  if (rooms.key === key && rooms.status !== "idle") return;
+  rooms = { status: "loading", key, venues: [], osm: "pending", error: null };
+  const osmJob = loadOsmVenues(p.home, p.sound.quiz.radiusMi);
+  osmJob.catch(() => {});
+
+  try {
+    rooms.venues = await loadWikidataVenues(p.home, p.sound.quiz.radiusMi);
+    rooms.status = "ready";
+  } catch (err) {
+    try {
+      rooms.venues = mergeVenues([], await osmJob, p.home);
+      rooms = { ...rooms, status: "ready", osm: "done" };
+    } catch {
+      // Both map sources are down. Rooms from the stub wall still work.
+      rooms = p.sound.log.some((s) => s.venue)
+        ? { ...rooms, status: "ready", venues: [], osm: "down", error: err.message }
+        : { ...rooms, status: "error", error: err.message, osm: "failed" };
+    }
+    if (rooms.key === key) paintRooms();
+    return;
+  }
+  if (rooms.key !== key) return;
+  paintRooms();
+
+  try {
+    const extra = await osmJob;
+    if (rooms.key !== key) return;
+    rooms.venues = mergeVenues(rooms.venues, extra, p.home);
+    rooms.osm = "done";
+  } catch {
+    if (rooms.key !== key) return;
+    rooms.osm = "failed";
+  }
+  paintRooms();
+}
+
+function keepFocus(el, fn) {
+  const active = document.activeElement;
+  const sel = ["data-play", "data-size", "data-show-more"].find((a) => active?.hasAttribute?.(a));
+  const value = sel ? active.getAttribute(sel) : null;
+  fn();
+  if (sel) el.querySelector(`[${sel}${value ? `="${CSS.escape(value)}"` : ""}]`)?.focus({ preventScroll: true });
+}
+
+function paintArtists() {
+  const el = host("artists");
+  if (el) keepFocus(el, () => (el.innerHTML = artistsBody(store.get())));
+}
+
+function paintRooms() {
+  const el = host("venues");
+  if (el) keepFocus(el, () => (el.innerHTML = venuesBody(store.get())));
+}
+
+// ---------- Actions ----------
+
+function findCandidate(id) {
+  return recs.candidates.find((c) => String(c.artist.id) === String(id));
+}
+
+function addFavorite(id) {
+  const c = findCandidate(id);
+  if (!c) return;
+  const fav = { id: uid(), name: c.artist.name, deezerId: c.artist.id, picture: c.artist.picture, addedAt: new Date().toISOString() };
+  store.update((d) => {
+    d.sound.favorites.push(fav);
+  });
+  toast(`${c.artist.name} is in your crate. Re-tracing your picks.`, {
+    action: {
+      label: "Undo",
+      onClick: () =>
+        store.update((d) => {
+          d.sound.favorites = d.sound.favorites.filter((f) => f.id !== fav.id);
+        }),
+    },
+  });
+}
+
+function skip(id) {
+  const c = findCandidate(id);
+  if (!c) return;
+  if (player.state().key === String(id)) player.stop();
+  store.update((d) => {
+    d.sound.skipped.push(c.artist.name);
+  });
+  toast(`Got it. No more ${c.artist.name}.`, {
+    action: {
+      label: "Undo",
+      onClick: () =>
+        store.update((d) => {
+          d.sound.skipped = d.sound.skipped.filter((n) => n !== c.artist.name);
+        }),
+    },
+  });
+}
+
+function play(id) {
+  const c = findCandidate(id);
+  if (!c) return;
+  const track = c.tracks?.[0];
+  player.toggle({
+    key: String(c.artist.id),
+    artistId: c.artist.id,
+    artist: c.artist.name,
+    title: track?.title ?? null,
+    url: track?.preview ?? null,
+    link: track?.link ?? null,
+    source: track ? "deezer" : "itunes",
+  });
+}
+
+function selectTab(root, key, { focus = false } = {}) {
+  ui.tab = key;
+  root.querySelectorAll("[data-tab]").forEach((t) => {
+    const on = t.dataset.tab === key;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+    if (on && focus) t.focus();
+  });
+  root.querySelectorAll("[role=tabpanel]").forEach((panel) => {
+    panel.hidden = panel.id !== `panel-${key}`;
+  });
+  if (key === "venues") ensureRooms(store.get());
+}
+
+export default {
+  title: "Sound",
+
+  render({ profile: p }) {
+    if (!p.sound.quiz) return `<div data-tone="sound">${intro()}</div>`;
+    return `
+      <div data-tone="sound" data-sound-root>
+        ${headerHTML(p)}
+        ${tabsHTML()}
+        <section class="wrap sight-results" role="tabpanel" id="panel-artists" aria-labelledby="tab-artists" data-sound-host="artists" ${ui.tab === "artists" ? "" : "hidden"}>${artistsBody(p)}</section>
+        <section class="wrap sight-results" role="tabpanel" id="panel-venues" aria-labelledby="tab-venues" data-sound-host="venues" ${ui.tab === "venues" ? "" : "hidden"}>${venuesBody(p)}</section>
+        ${boothHTML()}
+      </div>`;
+  },
+
+  mount(main) {
+    const root = main.querySelector("[data-sound-root]");
+    if (!root) return;
+    const p = store.get();
+    ensureRecs(p);
+    if (ui.tab === "venues") ensureRooms(p);
+    syncPlayer(player.state());
+
+    bindArtistSearch(root.querySelector("#sound-crate"), (artist) => {
+      if (store.get().sound.favorites.some((f) => f.name.toLowerCase() === artist.name.toLowerCase())) {
+        toast(`${artist.name} is already in your crate.`);
+        return;
+      }
+      ui.crateOpen = true;
+      store.update((d) => {
+        d.sound.favorites.push({ id: uid(), name: artist.name, deezerId: artist.deezerId, picture: artist.picture, addedAt: new Date().toISOString() });
+        d.sound.skipped = d.sound.skipped.filter((n) => n.toLowerCase() !== artist.name.toLowerCase());
+      });
+    });
+
+    const homePicker = root.querySelector("[data-home-picker]");
+    if (homePicker) {
+      bindLocationPicker(homePicker, (home) => {
+        store.update((d) => {
+          d.home = home;
+        });
+      });
+    }
+
+    root.addEventListener("click", (event) => {
+      const t = event.target;
+      const find = (sel) => t.closest(sel);
+      let el;
+
+      if ((el = find("[data-tab]"))) return selectTab(root, el.dataset.tab);
+      if ((el = find("[data-play]"))) return play(el.dataset.play);
+      if ((el = find("[data-fav]"))) return addFavorite(el.dataset.fav);
+      if ((el = find("[data-skip]"))) return skip(el.dataset.skip);
+      if ((el = find("[data-size]"))) {
+        ui.size = el.dataset.size;
+        return paintRooms();
+      }
+      if (find("[data-show-more]")) {
+        ui.shown += 8;
+        return paintArtists();
+      }
+      if (find("[data-retry]")) {
+        recs.status = "idle";
+        return ensureRecs(store.get());
+      }
+      if (find("[data-retry-rooms]")) {
+        rooms.status = "idle";
+        return ensureRooms(store.get());
+      }
+      if ((el = find("[data-unfav]"))) {
+        const id = el.dataset.unfav;
+        return store.update((d) => {
+          d.sound.favorites = d.sound.favorites.filter((f) => f.id !== id);
+        });
+      }
+      if (find("[data-toggle-crate]")) {
+        ui.crateOpen = !ui.crateOpen;
+        const crate = root.querySelector("#sound-crate");
+        crate.hidden = !ui.crateOpen;
+        root.querySelectorAll("[data-toggle-crate][aria-expanded]").forEach((b) => b.setAttribute("aria-expanded", String(ui.crateOpen)));
+        if (ui.crateOpen) {
+          crate.querySelector("input")?.focus();
+          crate.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+        return;
+      }
+      if (find("[data-booth-toggle]")) return player.pauseResume();
+      if (find("[data-booth-stop]")) player.stop();
+    });
+
+    // Arrow keys move between tabs, as the ARIA tabs pattern expects.
+    root.querySelector('[role="tablist"]').addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const keys = ["artists", "venues"];
+      const i = keys.indexOf(ui.tab);
+      const next =
+        event.key === "Home" ? 0 : event.key === "End" ? keys.length - 1 : (i + (event.key === "ArrowRight" ? 1 : -1) + keys.length) % keys.length;
+      selectTab(root, keys[next], { focus: true });
+    });
+
+    // Broken photo? Leave the halftone background showing.
+    root.addEventListener(
+      "error",
+      (event) => {
+        if (event.target.tagName === "IMG") event.target.remove();
+      },
+      true
+    );
+  },
+};

@@ -8,13 +8,16 @@ import profile from "./views/profile.js";
 import sight from "./views/sight.js";
 import sightQuiz from "./views/sight-quiz.js";
 import wall from "./views/wall.js";
-import { soon, notFound } from "./views/soon.js";
+import sound from "./views/sound.js";
+import soundQuiz from "./views/sound-quiz.js";
+import { notFound } from "./views/soon.js";
 
 const SITE = "Sound & Sight";
 
 const routes = {
   "/": home,
-  "/sound": soon("sound"),
+  "/sound": sound,
+  "/sound/quiz": soundQuiz,
   "/sight": sight,
   "/sight/quiz": sightQuiz,
   "/wall": wall,

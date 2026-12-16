@@ -4,8 +4,10 @@ A field guide to your next night out. Sound & Sight learns your taste in live
 music, museums and galleries. It then recommends shows and rooms near you and
 explains each pick.
 
-- **Sound:** a diagnostic quiz, favorite artists, a log of shows you've been to,
-  and upcoming concerts ranked against your taste.
+- **Sound:** a diagnostic quiz that starts from the artists you love, then
+  "who to see next" (traced through related artists, with a 30-second preview
+  of each) and "where to go" (live-music rooms near you). Every pick lists the
+  reasons it made the cut.
 - **Sight:** a picture quiz built from real museum collections, then museums and
   galleries near you that match it.
 - **Stub Wall:** every show and visit pinned up as a ticket stub. Your ratings
@@ -19,9 +21,11 @@ St. Louis profile so you can see every feature at once.
 
 Plain HTML, CSS and JavaScript modules. No build step.
 
-- [Ticketmaster Discovery API](https://developer.ticketmaster.com/): upcoming events
-- [Last.fm API](https://www.last.fm/api): artist tags, images, similar artists
-- [OpenStreetMap Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) and [Wikidata](https://www.wikidata.org/): museums and galleries
+No API keys are needed anywhere.
+
+- [Deezer API](https://developers.deezer.com/api): artist search, related artists, photos, album genres and 30-second previews (via JSONP, since Deezer sends no CORS headers)
+- [iTunes Search API](https://performance-partners.apple.com/search-api): backup previews
+- [Wikidata](https://www.wikidata.org/) and [OpenStreetMap Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API): music venues, museums and galleries
 - [Art Institute of Chicago API](https://api.artic.edu/docs/): the artworks in the Sight picture quiz. Public-domain backup copies ship in `assets/quiz/`.
 - [Wikipedia REST API](https://en.wikipedia.org/api/rest_v1/): the "wall label" summary for each place
 - [Nominatim](https://nominatim.org/): city search and reverse geocoding
@@ -35,7 +39,8 @@ js/
   store.js      profile in localStorage
   api/          one module per external API, plus a shared fetch helper
   sight/        Sight quiz artworks, place classification, scoring
-  components/   reusable UI (location picker)
+  sound/        genres, recommendation scoring, venue sizing, preview player
+  components/   reusable UI (location picker, artist search, stub form)
   views/        one module per page
 ```
 
@@ -48,5 +53,3 @@ python -m http.server 5510
 ```
 
 Then open http://localhost:5510.
-
-Put your API keys in `js/config.js`.

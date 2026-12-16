@@ -21,9 +21,8 @@ function buildQuery(lat, lon, meters) {
 out center tags 200;`;
 }
 
-export async function galleriesNear(lat, lon, km = 25) {
-  const query = buildQuery(lat.toFixed(4), lon.toFixed(4), Math.round(km * 1000));
-  const cacheKey = `overpass:${lat.toFixed(2)},${lon.toFixed(2)},${km}`;
+/** Run an Overpass query against each mirror in turn; returns the elements. */
+export async function runOverpass(query, cacheKey) {
   let lastError;
   for (const endpoint of ENDPOINTS) {
     try {
@@ -38,32 +37,38 @@ export async function galleriesNear(lat, lon, km = 25) {
           body: `data=${encodeURIComponent(query)}`,
         },
       });
-      return json.elements
-        .filter((el) => el.tags?.name)
-        .map((el) => {
-          const t = el.tags;
-          const lat2 = el.lat ?? el.center?.lat;
-          const lon2 = el.lon ?? el.center?.lon;
-          return {
-            id: `osm:${el.type}/${el.id}`,
-            osm: `${el.type}/${el.id}`,
-            wikidata: t.wikidata ?? null,
-            name: t.name,
-            description: t.description ?? "",
-            types: [t.museum ? `${t.museum} museum` : t.tourism === "gallery" ? "art gallery" : t.amenity === "arts_centre" ? "arts centre" : "museum"],
-            location: lat2 != null ? { lat: lat2, lon: lon2 } : null,
-            image: null,
-            website: t.website ?? t["contact:website"] ?? null,
-            wikipedia: t.wikipedia?.startsWith("en:") ? t.wikipedia.slice(3) : null,
-            sitelinks: 0,
-            fee: t.fee === "no" ? false : t.fee === "yes" ? true : null,
-            hours: t.opening_hours ?? null,
-            source: "osm",
-          };
-        });
+      return json.elements ?? [];
     } catch (err) {
       lastError = err;
     }
   }
   throw lastError;
+}
+
+export async function galleriesNear(lat, lon, km = 25) {
+  const query = buildQuery(lat.toFixed(4), lon.toFixed(4), Math.round(km * 1000));
+  const elements = await runOverpass(query, `overpass:${lat.toFixed(2)},${lon.toFixed(2)},${km}`);
+  return elements
+    .filter((el) => el.tags?.name)
+    .map((el) => {
+      const t = el.tags;
+      const lat2 = el.lat ?? el.center?.lat;
+      const lon2 = el.lon ?? el.center?.lon;
+      return {
+        id: `osm:${el.type}/${el.id}`,
+        osm: `${el.type}/${el.id}`,
+        wikidata: t.wikidata ?? null,
+        name: t.name,
+        description: t.description ?? "",
+        types: [t.museum ? `${t.museum} museum` : t.tourism === "gallery" ? "art gallery" : t.amenity === "arts_centre" ? "arts centre" : "museum"],
+        location: lat2 != null ? { lat: lat2, lon: lon2 } : null,
+        image: null,
+        website: t.website ?? t["contact:website"] ?? null,
+        wikipedia: t.wikipedia?.startsWith("en:") ? t.wikipedia.slice(3) : null,
+        sitelinks: 0,
+        fee: t.fee === "no" ? false : t.fee === "yes" ? true : null,
+        hours: t.opening_hours ?? null,
+        source: "osm",
+      };
+    });
 }

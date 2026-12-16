@@ -1,4 +1,5 @@
 import { summarize } from "../store.js";
+import { GENRE_LABEL } from "../sound/genres.js";
 import { esc, formatDate } from "../ui.js";
 import {
   VENUE_SIZES,
@@ -37,8 +38,8 @@ function soundCard(p) {
     return `<article class="taste-card taste-card--sound">${band}${emptyCard(
       "sound",
       "No Sound taste yet",
-      "Six quick questions about volume, rooms, genres and budget. It takes about a minute.",
-      "#/sound"
+      "Fill your crate with artists you love, then tell us your genres, energy and favorite size of room.",
+      "#/sound/quiz"
     )}</article>`;
   }
 
@@ -56,7 +57,7 @@ function soundCard(p) {
         </div>
         <div>
           <span class="field__label">Genres</span>
-          ${chips(q.tags, true)}
+          ${chips(q.genres.map((g) => GENRE_LABEL[g] ?? g), true)}
         </div>
         <div>
           <span class="field__label">Rooms</span>
@@ -65,7 +66,7 @@ function soundCard(p) {
         ${favorites.length ? `<div><span class="field__label">Favorites</span>${chips(favorites)}</div>` : ""}
         <dl class="spec">
           <div><dt>Radius</dt><dd>${q.radiusMi} mi</dd></div>
-          <div><dt>Budget</dt><dd>$${q.budget}</dd></div>
+          <div><dt>Digs</dt><dd>${q.adventurous >= 0.65 ? "Deep" : q.adventurous >= 0.3 ? "Medium" : "Shallow"}</dd></div>
           <div><dt>Goes out</dt><dd>${label(FREQUENCY, q.frequency)}</dd></div>
         </dl>
       </div>

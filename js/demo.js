@@ -33,13 +33,12 @@ export function makeDemoProfile() {
   p.home = { city: "St. Louis, MO", lat: 38.627, lon: -90.1994 };
 
   p.sound.quiz = {
+    genres: ["indie-rock", "indie-pop", "alternative", "folk-country"],
     energy: 0.58,
     venueSizes: ["club", "theater"],
-    tags: ["indie rock", "indie folk", "shoegaze", "dream pop", "emo"],
-    radiusMi: 30,
-    budget: 55,
+    adventurous: 0.65,
     frequency: "monthly",
-    pairNight: true,
+    radiusMi: 25,
     takenAt: "2026-11-02T19:40:00.000Z",
   };
 

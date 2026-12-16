@@ -14,7 +14,7 @@ export function blankProfile() {
     version: VERSION,
     meta: { isDemo: false, createdAt: new Date().toISOString(), updatedAt: null },
     home: null, // { city, lat, lon }
-    sound: { quiz: null, favorites: [], log: [] },
+    sound: { quiz: null, favorites: [], log: [], skipped: [] },
     sight: { quiz: null, log: [] },
   };
 }
@@ -33,9 +33,11 @@ export function normalize(raw) {
     home: raw.home ?? null,
     meta: { ...base.meta, ...raw.meta },
     sound: {
-      quiz: raw.sound.quiz ?? null,
+      // Early versions stored free-text tags instead of genre keys; retake.
+      quiz: Array.isArray(raw.sound.quiz?.genres) ? raw.sound.quiz : null,
       favorites: asArray(raw.sound.favorites),
       log: asArray(raw.sound.log),
+      skipped: asArray(raw.sound.skipped),
     },
     sight: {
       quiz: raw.sight.quiz ?? null,

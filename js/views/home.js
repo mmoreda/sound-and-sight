@@ -95,9 +95,9 @@ export default {
           <div class="half__side mono"><span>Side A</span><span>Live music</span></div>
           <h2>Sound <em>for the ones who stay for the encore</em></h2>
           <ul class="half__list">
-            <li><span>01</span>A diagnostic: volume, room size, genres, budget</li>
-            <li><span>02</span>Favorite artists and every show you've seen, rated</li>
-            <li><span>03</span>Upcoming shows near you, ranked with reasons</li>
+            <li><span>01</span>A diagnostic: your crate, genres, energy, room size</li>
+            <li><span>02</span>Who to see next, with a 30-second listen for each</li>
+            <li><span>03</span>The rooms near you worth the ticket, with reasons</li>
           </ul>
           <a class="btn" href="#/sound">Enter Sound <span class="arrow" aria-hidden="true">→</span></a>
         </article>

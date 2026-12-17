@@ -25,6 +25,9 @@ const ui = {
 let data = { status: "idle", key: null, places: [], osm: "pending", osmAdded: 0, error: null };
 const summaries = new Map(); // title -> summary | "loading" | "error"
 
+// Batches: places already shown drop out of the next one ("New batch").
+const batch = { n: 1, seen: new Set(), drawn: [], key: null };
+
 const miles = (km) => (km == null ? "" : `${(km / KM_PER_MI).toFixed(1)} mi`);
 
 // ---------- Small pieces ----------
@@ -188,20 +191,38 @@ function results(profile) {
   if (ui.sort === "near") list = [...list].sort((a, b) => (a.place.distanceKm ?? 99) - (b.place.distanceKm ?? 99));
   if (ui.sort === "hidden") list = [...list].sort((a, b) => a.fame - b.fame || b.score - a.score);
 
+  // A new home means a new pile of places.
+  if (batch.key !== data.key) Object.assign(batch, { n: 1, seen: new Set(), drawn: [], key: data.key });
+  const matching = list.length;
+  list = list.filter((r) => !batch.seen.has(r.place.id));
+
   const [top, ...rest] = list;
   const visible = rest.slice(0, ui.shown);
+  batch.drawn = top ? [top, ...visible].map((r) => r.place.id) : [];
+  const left = list.length - batch.drawn.length;
+  const newBatchButton = (text = "New batch", ghost = false) =>
+    `<button class="btn ${ghost ? "btn--ghost" : "btn--sight"} btn--small batch-btn" type="button" data-new-batch><span class="batch-btn__icon" aria-hidden="true">↻</span> ${text}</button>`;
 
   return `
     ${toolbar(ranked)}
     ${osmNote()}
     ${
       !top
-        ? `<div class="notice"><p><strong>Nothing matches those filters.</strong></p><button class="btn btn--small" type="button" data-kind="all">Show everything</button></div>`
+        ? matching
+          ? `<div class="notice"><p><strong>You've seen every place that matches.</strong> Start the pile over?</p>${newBatchButton("Start over")}</div>`
+          : `<div class="notice"><p><strong>Nothing matches those filters.</strong></p><button class="btn btn--small" type="button" data-kind="all">Show everything</button></div>`
         : `
+      <div class="batch-bar">
+        <p class="batch-bar__count"><span class="batch-bar__num">Batch ${batch.n}</span> <span class="mono">${left > 0 ? `${left} more ${left === 1 ? "place" : "places"} in the pile` : "Last of the pile"}</span></p>
+        ${newBatchButton()}
+      </div>
       <p class="kicker sight-top-label">${ui.sort === "match" && ui.kind === "all" ? "Top pick for you" : "First up"}</p>
       ${card(top, { featured: true })}
       <div class="label-grid">${visible.map((r) => card(r)).join("")}</div>
-      ${rest.length > ui.shown ? `<p class="sight-more"><button class="btn btn--ghost" type="button" data-show-more>Show ${Math.min(12, rest.length - ui.shown)} more</button></p>` : ""}
+      <div class="sight-more batch-more">
+        ${rest.length > ui.shown ? `<button class="btn btn--ghost" type="button" data-show-more>Show ${Math.min(12, rest.length - ui.shown)} more</button>` : ""}
+        ${newBatchButton("Seen enough? New batch", rest.length > ui.shown)}
+      </div>
     `
     }
     <p class="sight-credit mono">Places from Wikidata and OpenStreetMap · Summaries from Wikipedia · Scored on: ${esc(
@@ -438,6 +459,23 @@ export default {
       if (t.closest("[data-show-more]")) {
         ui.shown += 12;
         repaint(host);
+        return;
+      }
+      if (t.closest("[data-new-batch]")) {
+        if (batch.drawn.length) {
+          batch.drawn.forEach((id) => batch.seen.add(id));
+          batch.n += 1;
+        } else {
+          batch.seen.clear();
+          batch.n = 1;
+          toast("Back to the top of the pile.");
+        }
+        ui.shown = 12;
+        ui.expanded = null;
+        repaint(host);
+        host.querySelector("[data-new-batch]")?.focus({ preventScroll: true });
+        const top = host.querySelector(".batch-bar, .notice");
+        if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
       if (t.closest("[data-retry]")) {

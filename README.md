@@ -9,7 +9,8 @@ explains each pick.
   who sound like them (traced through related artists, with a 30-second
   preview of each), plus the rooms near you where that sound plays. Every
   pick lists the reasons it made the cut.
-- **New batch:** both Sound tabs can deal a fresh batch of artists or a new
+- **New batch:** Sound's artists and mixtape, and Sight's museums, can each deal a
+  fresh batch you haven't seen yet. On Sound, artists or a new
   mixtape you haven't seen yet, drawn from a reserve of 100+ related artists
   that loads in the background.
 - **Songs to try:** a 16-song mixtape from the artists who sound like your

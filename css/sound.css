@@ -1563,3 +1563,8 @@
     animation: none;
   }
 }
+
+/* The same batch bar on Sight, inked in blue. */
+[data-tone="sight"] .batch-bar__num {
+  color: var(--sight-ink);
+}

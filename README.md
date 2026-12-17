@@ -8,6 +8,8 @@ explains each pick.
   "who to see next" (traced through related artists, with a 30-second preview
   of each) and "where to go" (live-music rooms near you). Every pick lists the
   reasons it made the cut.
+- **Songs to try:** a 16-song mixtape from the artists who sound like your
+  crate. It plays straight through, and each song says why it's on the tape.
 - **Your Lineup:** one page set like a festival poster. Your favorites
   headline, artists who sound like them are the undercard, the rooms near you
   that fit are the stages, and each stage comes with a museum for the

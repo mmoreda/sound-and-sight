@@ -28,6 +28,14 @@ export function syncPlayer(st = player.state()) {
     btn.setAttribute("aria-pressed", String(on && st.playing));
     btn.style.setProperty("--progress", on ? st.progress : 0);
     btn.closest(".poster")?.classList.toggle("is-spinning", on && st.playing);
+    btn.closest(".track")?.classList.toggle("is-on", on);
+  });
+  // The mixtape's reels turn while it plays.
+  const rolling = Boolean(st.queue && st.playing);
+  document.querySelectorAll("[data-tape]").forEach((tape) => tape.classList.toggle("is-rolling", rolling));
+  document.querySelectorAll("[data-tape-play]").forEach((b) => {
+    const text = rolling ? "❚❚ Pause the tape" : st.queue && st.key ? "▶ Resume the tape" : "▶ Play the tape";
+    if (b.textContent !== text) b.textContent = text;
   });
   const booth = document.querySelector("[data-booth]");
   if (!booth) return;

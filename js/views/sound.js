@@ -111,6 +111,7 @@ function tabsHTML() {
     <div class="wrap">
       <div class="sound-tabs" role="tablist" aria-label="Sound results">
         ${tab("artists", "Who to see")}
+        ${tab("songs", "Songs to try")}
         ${tab("venues", "Where to go")}
       </div>
     </div>`;
@@ -228,6 +229,97 @@ function artistsBody(p) {
     <div class="poster-grid">${rest.slice(0, ui.shown).map((c) => artistCard(c)).join("")}</div>
     ${rest.length > ui.shown ? `<p class="sight-more"><button class="btn btn--ghost" type="button" data-show-more>Show ${Math.min(8, rest.length - ui.shown)} more</button></p>` : ""}
     <p class="sight-credit mono">Related artists, photos and previews from Deezer · Backup previews from iTunes · Traced from ${plural(seedsFrom(p).filter((s) => s.weight > 0).length, "artist")} you love</p>`;
+}
+
+// ---------- Songs to try (the mixtape) ----------
+
+const TAPE_ARTISTS = 10;
+const TAPE_SECOND_SONGS = 6;
+
+/** A tracklist from the artists who sound like your crate: one song from
+ *  each of the top ten, then a second song from the top six. */
+function mixtape(p) {
+  if (recs.status !== "ready" && recs.status !== "refreshing") return [];
+  const hide = [...p.sound.skipped, ...p.sound.favorites.map((f) => f.name), ...p.sound.log.map((s) => s.artist)];
+  const ranked = rank(recs.candidates, p.sound.quiz, hide).filter((c) => c.tracks?.length);
+  const song = (c, t) => ({
+    key: `song:${t.id}`,
+    artistId: c.artist.id,
+    artist: c.artist.name,
+    title: t.title,
+    url: t.preview,
+    link: t.link,
+    source: "deezer",
+    exact: true,
+    album: t.album,
+    cover: t.cover,
+    why: c.reasons[0] ?? null,
+  });
+  return [
+    ...ranked.slice(0, TAPE_ARTISTS).map((c) => song(c, c.tracks[0])),
+    ...ranked.slice(0, TAPE_SECOND_SONGS).filter((c) => c.tracks[1]).map((c) => song(c, c.tracks[1])),
+  ];
+}
+
+function trackRow(s, i) {
+  return `
+    <li class="track">
+      <span class="track__num mono" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
+      <button class="play play--small" type="button" data-play="${esc(s.key)}" aria-pressed="false" aria-label="Play ${esc(s.title)} by ${esc(s.artist)}">
+        <svg class="play__icon play__icon--play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+        <svg class="play__icon play__icon--pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+      </button>
+      ${s.cover ? `<img class="track__cover" src="${esc(s.cover)}" alt="" width="56" height="56" loading="lazy">` : `<span class="track__cover" aria-hidden="true"></span>`}
+      <div class="track__main">
+        <h3 class="track__title">${esc(s.title)}</h3>
+        <p class="track__by">${esc(s.artist)}${s.album ? ` · <em>${esc(s.album)}</em>` : ""}</p>
+        ${s.why ? `<p class="track__why">${esc(s.why)}</p>` : ""}
+      </div>
+      <div class="track__actions">
+        <button class="btn btn--ghost btn--small" type="button" data-fav="${s.artistId}" aria-label="Add ${esc(s.artist)} to your crate">+ Crate</button>
+        ${s.link ? `<a class="mono track__link" href="${esc(s.link)}" target="_blank" rel="noopener">Full song ↗</a>` : ""}
+      </div>
+    </li>`;
+}
+
+function songsBody(p) {
+  if (recs.status !== "ready" && recs.status !== "refreshing") return artistsBody(p);
+  const songs = mixtape(p);
+  if (!songs.length) {
+    return `<div class="notice"><p><strong>No songs to suggest yet.</strong> Add more artists to your crate to widen the search.</p></div>`;
+  }
+  const artists = new Set(songs.map((s) => s.artist)).size;
+  const st = player.state();
+  const rolling = Boolean(st.queue && st.playing);
+  return `
+    <section class="tape${rolling ? " is-rolling" : ""}" data-tape aria-label="Mixtape">
+      <div class="tape__label">
+        <div class="tape__shell" aria-hidden="true">
+          <span class="tape__reel"></span><span class="tape__window"></span><span class="tape__reel"></span>
+        </div>
+        <div class="tape__text">
+          <p class="kicker">Side A · mixed from your crate</p>
+          <p class="tape__title">Songs to try</p>
+          <p class="tape__meta mono">${songs.length} songs · ${artists} artists who sound like yours · about ${Math.round((songs.length * 30) / 60)} minutes of previews</p>
+        </div>
+        <button class="btn btn--sound tape__play" type="button" data-tape-play>${rolling ? "❚❚ Pause the tape" : "▶ Play the tape"}</button>
+      </div>
+      <ol class="tracklist">${songs.map(trackRow).join("")}</ol>
+    </section>
+    <p class="sight-credit mono">30-second previews from Deezer. The tape plays straight through; tap any song to start from there.</p>`;
+}
+
+function playSong(key) {
+  const songs = mixtape(store.get());
+  const song = songs.find((s) => s.key === key);
+  if (song) player.toggle(song, { queue: songs });
+}
+
+function playTape() {
+  const st = player.state();
+  if (st.queue && st.key) return player.pauseResume();
+  const songs = mixtape(store.get());
+  if (songs.length) player.toggle(songs[0], { queue: songs });
 }
 
 // ---------- Venues ----------
@@ -491,7 +583,7 @@ async function ensureRooms(p) {
 
 function keepFocus(el, fn) {
   const active = document.activeElement;
-  const sel = ["data-play", "data-size", "data-show-more", "data-night", "data-night-pick"].find((a) => active?.hasAttribute?.(a));
+  const sel = ["data-play", "data-tape-play", "data-size", "data-show-more", "data-night", "data-night-pick"].find((a) => active?.hasAttribute?.(a));
   const value = sel ? active.getAttribute(sel) : null;
   fn();
   if (sel) el.querySelector(`[${sel}${value ? `="${CSS.escape(value)}"` : ""}]`)?.focus({ preventScroll: true });
@@ -500,6 +592,8 @@ function keepFocus(el, fn) {
 function paintArtists() {
   const el = host("artists");
   if (el) keepFocus(el, () => (el.innerHTML = artistsBody(store.get())));
+  const songs = host("songs");
+  if (songs) keepFocus(songs, () => (songs.innerHTML = songsBody(store.get())));
 }
 
 function paintRooms() {
@@ -550,6 +644,7 @@ function skip(id) {
 }
 
 function play(id) {
+  if (id.startsWith("song:")) return playSong(id);
   const c = findCandidate(id);
   if (!c) return;
   const track = c.tracks?.[0];
@@ -590,6 +685,10 @@ export default {
         <div class="wrap sight-results" role="tabpanel" id="panel-artists" aria-labelledby="tab-artists" ${ui.tab === "artists" ? "" : "hidden"}>
           <h2 class="visually-hidden">Artists to see next</h2>
           <div data-sound-host="artists">${artistsBody(p)}</div>
+        </div>
+        <div class="wrap sight-results" role="tabpanel" id="panel-songs" aria-labelledby="tab-songs" ${ui.tab === "songs" ? "" : "hidden"}>
+          <h2 class="visually-hidden">Songs to try</h2>
+          <div data-sound-host="songs">${songsBody(p)}</div>
         </div>
         <div class="wrap sight-results" role="tabpanel" id="panel-venues" aria-labelledby="tab-venues" ${ui.tab === "venues" ? "" : "hidden"}>
           <h2 class="visually-hidden">Live-music rooms near you</h2>
@@ -641,6 +740,7 @@ export default {
 
       if ((el = find("[data-tab]"))) return selectTab(root, el.dataset.tab);
       if ((el = find("[data-play]"))) return play(el.dataset.play);
+      if (find("[data-tape-play]")) return playTape();
       if ((el = find("[data-fav]"))) return addFavorite(el.dataset.fav);
       if ((el = find("[data-skip]"))) return skip(el.dataset.skip);
       if ((el = find("[data-night-pick]"))) {
@@ -694,7 +794,7 @@ export default {
     root.querySelector('[role="tablist"]').addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      const keys = ["artists", "venues"];
+      const keys = ["artists", "songs", "venues"];
       const i = keys.indexOf(ui.tab);
       const next =
         event.key === "Home" ? 0 : event.key === "End" ? keys.length - 1 : (i + (event.key === "ArrowRight" ? 1 : -1) + keys.length) % keys.length;

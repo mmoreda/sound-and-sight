@@ -70,6 +70,20 @@
   background: var(--sound);
 }
 
+/* Three tabs on one line on a phone. */
+@media (max-width: 520px) {
+  .sound-tab {
+    padding: 0.45rem 0.6rem 0.55rem;
+    font-size: 1.1rem;
+    white-space: nowrap;
+  }
+
+  .sound-tab[aria-selected="true"]::after {
+    inset: auto 0.6rem 0.2rem;
+    height: 4px;
+  }
+}
+
 /* ---------- Crate (favorites) ---------- */
 
 .sound-crate {
@@ -1048,5 +1062,231 @@
 
   .poster__vinyl {
     transition: none;
+  }
+}
+
+/* ---------- Songs to try: a mixtape J-card ---------- */
+
+.tape {
+  max-width: 60rem;
+  background: var(--paper);
+  border: var(--rule);
+  box-shadow: var(--shadow-lg);
+}
+
+.tape__label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-4) var(--space-5);
+  align-items: center;
+  padding: var(--space-5);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 22px, rgb(29 27 24 / 0.08) 22px 23px),
+    var(--marker);
+  border-bottom: var(--rule);
+}
+
+.tape__shell {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--ink);
+  border-radius: 10px;
+}
+
+.tape__reel {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--ink) 0 22%, transparent 23%),
+    repeating-conic-gradient(var(--paper) 0 30deg, #cfc6b2 30deg 60deg);
+  border: 3px solid var(--paper);
+}
+
+.tape__window {
+  width: 2.4rem;
+  height: 1rem;
+  border: 2px solid var(--paper);
+  border-radius: 3px;
+  background: linear-gradient(90deg, #4a3a2a 0 45%, transparent 45%);
+}
+
+.tape.is-rolling .tape__reel {
+  animation: reel 1.6s linear infinite;
+}
+
+@keyframes reel {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tape__text .kicker {
+  margin: 0;
+}
+
+.tape__title {
+  margin: 0.1rem 0 0.2rem;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4.5vw, 3.2rem);
+  font-weight: 900;
+  line-height: 0.9;
+  text-transform: uppercase;
+}
+
+.tape__meta {
+  margin: 0;
+  font-size: var(--text-xs);
+  letter-spacing: 0.05em;
+}
+
+.tape__play {
+  white-space: nowrap;
+}
+
+.tracklist {
+  margin: 0;
+  padding: 0 var(--space-5);
+  list-style: none;
+}
+
+.track {
+  display: grid;
+  grid-template-columns: 1.8rem 2.6rem 3.5rem minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-bottom: 1px dashed rgb(29 27 24 / 0.35);
+  animation: card-in 0.35s var(--ease-out) both;
+}
+
+.track:last-child {
+  border-bottom: 0;
+}
+
+.track__num {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.track__cover {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  background: var(--sound);
+  border: 2px solid var(--ink);
+  filter: grayscale(1) contrast(1.15);
+  transition: filter 0.2s;
+}
+
+.track:hover .track__cover,
+.track.is-on .track__cover {
+  filter: none;
+}
+
+.track.is-on {
+  background: linear-gradient(90deg, rgb(214 62 38 / 0.12), transparent 70%);
+}
+
+.track.is-on .track__num {
+  color: var(--sound-ink);
+  font-weight: 700;
+}
+
+.track__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.track__by {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.track__by em {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.track__why {
+  margin: 0.2rem 0 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.track__why::before {
+  content: "→ ";
+  color: var(--sound-ink);
+  font-weight: 700;
+}
+
+.track__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.track__link {
+  color: var(--ink);
+  font-size: var(--text-xs);
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .tape__label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .tape__shell {
+    justify-self: start;
+  }
+
+  .tape__reel {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+
+  .tape__play {
+    justify-self: start;
+  }
+
+  .tracklist {
+    padding: 0 var(--space-4);
+  }
+
+  .track {
+    grid-template-columns: 2.6rem 3rem minmax(0, 1fr);
+  }
+
+  .track__num {
+    display: none;
+  }
+
+  .track__cover {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .track__actions {
+    grid-column: 3;
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tape.is-rolling .tape__reel,
+  .track {
+    animation: none;
   }
 }

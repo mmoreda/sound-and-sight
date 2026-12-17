@@ -64,7 +64,7 @@ function crateHTML(p) {
   const list = p.sound.favorites;
   return `
     <div id="sound-crate" class="sound-crate" ${ui.crateOpen ? "" : "hidden"}>
-      ${artistSearchHTML({ idPrefix: "crate-artist" })}
+      ${artistSearchHTML({ idPrefix: "crate-artist", picked: list.map((f) => f.name) })}
       <div class="crate">
         <p class="field__label">In your crate · ${list.length}</p>
         <ul class="crate__list" role="list">
@@ -607,16 +607,22 @@ export default {
     if (ui.tab === "venues") ensureRooms(p);
     syncPlayer(player.state());
 
-    bindArtistSearch(root.querySelector("#sound-crate"), (artist) => {
-      if (store.get().sound.favorites.some((f) => f.name.toLowerCase() === artist.name.toLowerCase())) {
-        toast(`${artist.name} is already in your crate.`);
-        return;
-      }
-      ui.crateOpen = true;
-      store.update((d) => {
-        d.sound.favorites.push({ id: uid(), name: artist.name, deezerId: artist.deezerId, picture: artist.picture, addedAt: new Date().toISOString() });
-        d.sound.skipped = d.sound.skipped.filter((n) => n.toLowerCase() !== artist.name.toLowerCase());
-      });
+    const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+    bindArtistSearch(root, {
+      isPicked: (name) => store.get().sound.favorites.some((f) => sameName(f.name, name)),
+      onPick: (artist) => {
+        ui.crateOpen = true;
+        store.update((d) => {
+          d.sound.favorites.push({ id: uid(), name: artist.name, deezerId: artist.deezerId, picture: artist.picture, addedAt: new Date().toISOString() });
+          d.sound.skipped = d.sound.skipped.filter((n) => !sameName(n, artist.name));
+        });
+      },
+      onUnpick: (name) => {
+        ui.crateOpen = true;
+        store.update((d) => {
+          d.sound.favorites = d.sound.favorites.filter((f) => !sameName(f.name, name));
+        });
+      },
     });
 
     const homePicker = root.querySelector("[data-home-picker]");

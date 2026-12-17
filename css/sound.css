@@ -232,13 +232,52 @@
   filter: none;
 }
 
+.artist-search__name {
+  display: grid;
+  min-width: 0;
+}
+
 .artist-search__option strong {
   font-size: 1.05rem;
+  overflow-wrap: anywhere;
 }
 
 .artist-search__option .mono {
   font-size: var(--text-xs);
   color: var(--ink-2);
+}
+
+.artist-search__tag {
+  padding: 0.25rem 0.55rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Picked results stay in the list, inked in, so you can keep choosing. */
+.artist-search__option.is-picked {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.artist-search__option.is-picked .mono {
+  color: inherit;
+}
+
+.artist-search__option.is-picked .artist-search__tag {
+  background: var(--marker);
+  border-color: var(--marker);
+  color: var(--ink);
+}
+
+.artist-search__option.is-picked img {
+  filter: none;
+}
+
+.artist-search__option.is-picked:hover,
+.artist-search__option.is-picked:focus-visible {
+  background: #34302b;
 }
 
 /* ---------- Gig-poster artist cards ---------- */

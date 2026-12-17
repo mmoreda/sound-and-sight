@@ -35,7 +35,7 @@ function freshState() {
 function favoritesBody() {
   const list = state.favorites;
   return `
-    ${artistSearchHTML({ idPrefix: "quiz-artist" })}
+    ${artistSearchHTML({ idPrefix: "quiz-artist", picked: list.map((f) => f.name) })}
     <div class="crate" aria-live="polite">
       <p class="field__label">${list.length ? `In your crate · ${list.length}` : "Your crate is empty"}</p>
       ${
@@ -322,16 +322,26 @@ export default {
     const host = root.querySelector("[data-quiz-host]");
     paint(host);
 
-    bindArtistSearch(host, (artist) => {
-      const exists = state.favorites.some((f) => f.name.toLowerCase() === artist.name.toLowerCase());
-      if (!exists) {
-        state.favorites.push({ id: uid(), name: artist.name, deezerId: artist.deezerId, picture: artist.picture, addedAt: new Date().toISOString() });
-      }
+    const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+    const redrawCrate = () => {
       const crate = host.querySelector(".crate");
       const fresh = document.createElement("div");
       fresh.innerHTML = favoritesBody();
       crate.replaceWith(fresh.querySelector(".crate"));
       refreshNext(host);
+    };
+    bindArtistSearch(host, {
+      isPicked: (name) => state.favorites.some((f) => sameName(f.name, name)),
+      onPick: (artist) => {
+        if (!state.favorites.some((f) => sameName(f.name, artist.name))) {
+          state.favorites.push({ id: uid(), name: artist.name, deezerId: artist.deezerId, picture: artist.picture, addedAt: new Date().toISOString() });
+        }
+        redrawCrate();
+      },
+      onUnpick: (name) => {
+        state.favorites = state.favorites.filter((f) => !sameName(f.name, name));
+        redrawCrate();
+      },
     });
 
     bindLocationPicker(host, (home) => {

@@ -129,7 +129,7 @@ export default {
           <li class="step">
             <span class="step__num" aria-hidden="true">02</span>
             <h3>Pin it up</h3>
-            <p>Every show and exhibit you've been to goes on your stub wall with a rating. The more you pin, the sharper the picks.</p>
+            <p>Every show and exhibit you've been to goes on your <a href="#/wall">stub wall</a> with a rating. The more you pin, the sharper the picks.</p>
           </li>
           <li class="step">
             <span class="step__num" aria-hidden="true">03</span>

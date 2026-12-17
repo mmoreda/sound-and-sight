@@ -98,8 +98,8 @@ audio.addEventListener("ended", () => {
 
 // Leaving the Sound room stops the music.
 window.addEventListener("hashchange", () => {
-  // The Sound and Lineup pages share the player; anywhere else, stop.
-  if (!/^#\/(sound|lineup)/.test(location.hash)) player.stop();
+  // The Sound, Lineup and Artist Web pages share the player; anywhere else, stop.
+  if (!/^#\/(sound|lineup|web)/.test(location.hash)) player.stop();
 });
 
 export const player = {

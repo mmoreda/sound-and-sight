@@ -1,0 +1,426 @@
+/* ==========================================================================
+   Artist Web: a force-directed map on graph paper. Your artists are inked
+   in color, undiscovered ones are grey, bridges get a red ring.
+   ========================================================================== */
+
+.web-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.web-stats li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.web-stats strong {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--sound-ink);
+}
+
+.web-stats .mono {
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.web-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.web-canvas {
+  position: relative;
+  height: clamp(520px, 74vh, 780px);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 45%, rgb(214 62 38 / 0.06), transparent 60%),
+    linear-gradient(rgb(29 27 24 / 0.07) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgb(29 27 24 / 0.07) 1px, transparent 1px) 0 0 / 28px 28px,
+    var(--paper);
+  border: var(--rule);
+  box-shadow: var(--shadow-lg);
+}
+
+.web-canvas > .notice,
+.web-loading {
+  margin: var(--space-6);
+}
+
+.web-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+/* ---------- Threads ---------- */
+
+.web-edge {
+  stroke: var(--ink);
+  stroke-opacity: 0.22;
+  stroke-width: 1.2;
+  transition: stroke-opacity 0.2s;
+}
+
+.web-edge.is-strong {
+  stroke: var(--sound);
+  stroke-opacity: 0.75;
+  stroke-width: 3;
+}
+
+.has-light .web-edge {
+  stroke-opacity: 0.06;
+}
+
+.has-light .web-edge.is-lit {
+  stroke: var(--sound);
+  stroke-opacity: 0.95;
+  stroke-width: 2.4;
+}
+
+/* ---------- Artists ---------- */
+
+.web-node {
+  cursor: grab;
+  transition: opacity 0.2s;
+}
+
+.is-dragging,
+.is-dragging .web-node {
+  cursor: grabbing;
+}
+
+.web-node:focus {
+  outline: none;
+}
+
+.web-node__halo {
+  fill: var(--marker);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.web-node.is-selected .web-node__halo,
+.web-node:focus-visible .web-node__halo {
+  opacity: 1;
+}
+
+.web-node__ring {
+  fill: var(--paper);
+  stroke: #a59d8d;
+  stroke-width: 1.5;
+}
+
+.web-node.is-known .web-node__ring {
+  stroke: var(--ink);
+  stroke-width: 3.5;
+}
+
+.web-node.is-bridge .web-node__ring {
+  stroke: var(--sound);
+  stroke-width: 2.5;
+  stroke-dasharray: 4 2.5;
+}
+
+.web-node__blank {
+  fill: #cfc6b2;
+}
+
+.web-node.is-known .web-node__blank {
+  fill: var(--sound);
+}
+
+.web-node__initial {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  text-anchor: middle;
+  fill: var(--paper);
+}
+
+.web-node__label {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--ink-2);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.web-node.is-known .web-node__label {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  text-transform: uppercase;
+  fill: var(--ink);
+  opacity: 1;
+}
+
+.web-node.is-bridge .web-node__label {
+  opacity: 0.85;
+}
+
+.web-node.is-lit .web-node__label,
+.web-node.is-selected .web-node__label,
+.web-node:hover .web-node__label {
+  opacity: 1;
+}
+
+.has-light .web-node:not(.is-lit) {
+  opacity: 0.22;
+}
+
+/* ---------- Side panel ---------- */
+
+.web-panel {
+  position: sticky;
+  top: calc(var(--header-h, 4.5rem) + var(--space-4));
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--paper);
+  border: var(--rule);
+  box-shadow: var(--shadow);
+}
+
+.web-panel:focus {
+  outline: none;
+}
+
+.web-panel .kicker {
+  margin: 0;
+}
+
+.web-panel__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-weight: 900;
+  line-height: 0.95;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.web-panel__sub {
+  margin-top: var(--space-3) !important;
+}
+
+.web-panel__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.web-legend {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.web-legend li {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.web-key {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+}
+
+.web-key--known {
+  background: radial-gradient(circle, var(--sound) 0 45%, #f0b347 46% 70%);
+  border: 3px solid var(--ink);
+}
+
+.web-key--bridge {
+  width: 1.2rem;
+  height: 1.2rem;
+  justify-self: center;
+  background: #bdb5a4;
+  border: 2px dashed var(--sound);
+}
+
+.web-key--new {
+  width: 0.95rem;
+  height: 0.95rem;
+  justify-self: center;
+  background: #cfc6b2;
+  border: 1.5px solid #a59d8d;
+}
+
+.web-picks,
+.web-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.web-picks {
+  display: grid;
+}
+
+.web-pick {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  background: none;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s var(--ease-out);
+}
+
+.web-pick:hover,
+.web-pick:focus-visible {
+  background: var(--paper-2);
+  transform: translateX(3px);
+}
+
+.web-pick .mono {
+  font-size: var(--text-xs);
+  color: var(--sound-ink);
+  white-space: nowrap;
+}
+
+.web-chip {
+  padding: 0.3rem 0.7rem;
+  background: #e2dacb;
+  border: 1.5px solid #a59d8d;
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.web-chip.is-known {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.web-chip:hover,
+.web-chip:focus-visible {
+  border-color: var(--sound);
+}
+
+.web-detail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.web-detail__top {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.web-detail__photo {
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  overflow: hidden;
+  background: #cfc6b2;
+  border: 3px solid #a59d8d;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  color: var(--paper);
+}
+
+.web-detail__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1);
+  opacity: 0.75;
+  transition: filter 0.4s, opacity 0.4s;
+}
+
+.web-detail.is-known .web-detail__photo {
+  border-color: var(--ink);
+}
+
+.web-detail.is-known .web-detail__photo img {
+  filter: none;
+  opacity: 1;
+}
+
+.web-detail__fans {
+  margin: 0.3rem 0 0;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.web-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.web-detail__link {
+  color: var(--ink);
+  font-size: var(--text-xs);
+  text-underline-offset: 3px;
+}
+
+.web-panel__back {
+  margin: var(--space-2) 0 0;
+}
+
+@media (max-width: 900px) {
+  .web-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .web-canvas {
+    height: min(68vh, 620px);
+  }
+
+  .web-panel {
+    position: static;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-edge,
+  .web-node,
+  .web-node__label,
+  .web-node__halo {
+    transition: none;
+  }
+}

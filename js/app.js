@@ -11,6 +11,7 @@ import wall from "./views/wall.js";
 import sound from "./views/sound.js";
 import soundQuiz from "./views/sound-quiz.js";
 import lineup from "./views/lineup.js";
+import artistWeb from "./views/web.js";
 import { notFound } from "./views/soon.js";
 
 const SITE = "Sound & Sight";
@@ -20,6 +21,7 @@ const routes = {
   "/sound": sound,
   "/sound/quiz": soundQuiz,
   "/lineup": lineup,
+  "/web": artistWeb,
   "/sight": sight,
   "/sight/quiz": sightQuiz,
   "/wall": wall,

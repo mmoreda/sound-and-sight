@@ -129,6 +129,7 @@ export default {
         <p class="kicker">${p.meta.isDemo ? "Your profile · Demo loaded" : "Your profile"}</p>
         <h1>Taste, on file</h1>
         <p class="page-head__lede">Everything Sound &amp; Sight knows about you is here, and only here: it's stored in this browser and never sent anywhere. Export a copy if you switch devices.</p>
+        <p><a class="btn btn--ghost btn--small" href="#/wall">Log a show or visit on your stub wall <span class="arrow" aria-hidden="true">→</span></a></p>
       </section>
 
       <section class="wrap tally" aria-label="Totals">

@@ -20,7 +20,11 @@ explains each pick.
   the two halves meet.
 - **Sight:** a picture quiz built from real museum collections, then museums and
   galleries near you that match it.
-- **Stub Wall:** every show and visit pinned up as a ticket stub. Your ratings
+- **Artist Web:** a force-directed map of every artist you know (in color),
+  strung to the ones who sound like them (grey until you add them). Bridges,
+  undiscovered artists close to two or more of yours, get a red ring. Drag to
+  untangle, tap to listen, and add an artist to watch the web grow.
+- **Stub Wall** (linked from Profile): every show and visit pinned up as a ticket stub. Your ratings
   feed back into both sets of recommendations.
 
 There's no account. Your profile is stored in your browser's `localStorage` and

@@ -80,7 +80,7 @@ export default {
 
         <div class="hero__grid">
           <div>
-            <p class="hero__lede">A field guide to your next night out. Tell it what moves you, pin up the shows and galleries you've already loved, and it'll tell you where to go next, <em>and why.</em></p>
+            <p class="hero__lede">A field guide to your next night out. Tell it what moves you and it'll find artists you haven't heard yet, map how they connect, and point you to the rooms and museums worth the trip, <em>and why.</em></p>
             <div class="hero__actions">
               <a class="btn btn--sound" href="#/sound">Start with Sound <span class="arrow" aria-hidden="true">→</span></a>
               <a class="btn btn--sight" href="#/sight">Start with Sight <span class="arrow" aria-hidden="true">→</span></a>
@@ -128,8 +128,8 @@ export default {
           </li>
           <li class="step">
             <span class="step__num" aria-hidden="true">02</span>
-            <h3>Pin it up</h3>
-            <p>Every show and exhibit you've been to goes on your <a href="#/wall">stub wall</a> with a rating. The more you pin, the sharper the picks.</p>
+            <h3>Discover</h3>
+            <p>Spin your <a href="#/web">Artist Web</a>: everyone you love, strung to who sounds like them. Deal new batches until something sticks.</p>
           </li>
           <li class="step">
             <span class="step__num" aria-hidden="true">03</span>

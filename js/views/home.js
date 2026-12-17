@@ -96,8 +96,8 @@ export default {
           <h2>Sound <em>for the ones who stay for the encore</em></h2>
           <ul class="half__list">
             <li><span>01</span>A diagnostic: your crate, genres, energy, room size</li>
-            <li><span>02</span>Who to see next, with a 30-second listen for each</li>
-            <li><span>03</span>The rooms near you worth the ticket, with reasons</li>
+            <li><span>02</span>If you like one artist, who else to check out, with a 30-second listen</li>
+            <li><span>03</span>A mixtape of new finds, and where that sound plays near you</li>
           </ul>
           <a class="btn" href="#/sound">Enter Sound <span class="arrow" aria-hidden="true">→</span></a>
         </article>

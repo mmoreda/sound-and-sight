@@ -4,10 +4,11 @@ A field guide to your next night out. Sound & Sight learns your taste in live
 music, museums and galleries. It then recommends shows and rooms near you and
 explains each pick.
 
-- **Sound:** a diagnostic quiz that starts from the artists you love, then
-  "who to see next" (traced through related artists, with a 30-second preview
-  of each) and "where to go" (live-music rooms near you). Every pick lists the
-  reasons it made the cut.
+- **Sound:** a diagnostic (favorite artists, genres, energy, room size), then
+  "who to hear next": for each artist you love, the ones you haven't heard
+  who sound like them (traced through related artists, with a 30-second
+  preview of each), plus the rooms near you where that sound plays. Every
+  pick lists the reasons it made the cut.
 - **Songs to try:** a 16-song mixtape from the artists who sound like your
   crate. It plays straight through, and each song says why it's on the tape.
 - **Your Lineup:** one page set like a festival poster. Your favorites

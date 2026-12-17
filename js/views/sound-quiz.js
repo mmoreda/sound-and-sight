@@ -306,7 +306,7 @@ function finish() {
     };
   });
   state = null;
-  toast("Taste card printed. Here's who to see next.");
+  toast("Taste card printed. Here's who to hear next.");
   location.hash = "#/sound";
 }
 

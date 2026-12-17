@@ -157,9 +157,9 @@ function posterHTML(p) {
       <p class="lineup-poster__top mono"><span>Sound &amp; Sight presents</span><span>${esc(p.home?.city ?? "Your town")}</span></p>
       <p class="lineup-poster__tier lineup-poster__tier--1">${dots(top)}</p>
       ${second.length ? `<p class="lineup-poster__tier lineup-poster__tier--2">${dots(second)}</p>` : ""}
-      <p class="lineup-poster__label mono">with sound-alikes</p>
+      <p class="lineup-poster__label mono">and your new finds</p>
       <p class="lineup-poster__tier lineup-poster__tier--3">${under.length ? dots(under) : data.recs.status === "loading" ? wait : "Add more favorites to fill the undercard"}</p>
-      <p class="lineup-poster__label mono">on stage at</p>
+      <p class="lineup-poster__label mono">heard live at</p>
       <p class="lineup-poster__tier lineup-poster__tier--4">${stages.length ? dots(stages) : data.stages.status === "loading" ? wait : "Set your home city"}</p>
       ${museums.length ? `<p class="lineup-poster__label mono">and before doors</p><p class="lineup-poster__tier lineup-poster__tier--5">${dots(museums)}</p>` : ""}
     </section>`;
@@ -351,7 +351,7 @@ export default {
           <section class="page-head wrap">
             <p class="kicker">Sound &amp; Sight presents</p>
             <h1>Your lineup</h1>
-            <p class="page-head__lede">Your favorite artists, the ones who sound like them, the rooms near you they'd play, and a museum for the afternoon before. It fills in once you've taken the Sound quiz.</p>
+            <p class="page-head__lede">The artists you love, the new ones who sound like them, where that sound plays near you, and a museum for the afternoon before. It fills in once you've taken the Sound quiz.</p>
             <div class="sight-intro__actions">
               <a class="btn btn--sound" href="#/sound/quiz">Take the Sound quiz <span class="arrow" aria-hidden="true">→</span></a>
               <button class="btn btn--ghost btn--small" type="button" data-action="load-demo">Or load the demo</button>
@@ -364,21 +364,21 @@ export default {
         <section class="page-head wrap lineup-head">
           <p class="kicker">Your lineup${p.home ? ` · ${esc(p.home.city)}` : ""}</p>
           <h1>Your lineup</h1>
-          <p class="page-head__lede">Everyone you love, everyone who sounds like them, the rooms near you that fit, and a museum for the afternoon before doors. Tap <em>Tour dates</em> to see when each act is next in town.</p>
+          <p class="page-head__lede">Start from the artists you love and find the ones you haven't heard yet. Play thirty seconds of anyone, promote a find to headliner, then see where this sound plays near you, with a museum for the afternoon before.</p>
         </section>
         <div class="wrap" data-lineup="poster">${posterHTML(p)}</div>
         <div class="wrap lineup-grid">
           <section class="lineup-col" aria-labelledby="lineup-heads">
-            <h2 id="lineup-heads" class="lineup-col__title"><span class="mono">Headliners</span> Your favorites</h2>
+            <h2 id="lineup-heads" class="lineup-col__title"><span class="mono">Headliners</span> The ones you love</h2>
             <div data-lineup="crate">${crateHTML(p)}</div>
           </section>
           <section class="lineup-col" aria-labelledby="lineup-under">
-            <h2 id="lineup-under" class="lineup-col__title"><span class="mono">Undercard</span> Sounds like them</h2>
+            <h2 id="lineup-under" class="lineup-col__title"><span class="mono">New finds</span> If you like them, try these</h2>
             <div data-lineup="recs">${recsHTML(p)}</div>
           </section>
         </div>
         <section class="wrap lineup-stages" aria-labelledby="lineup-stages">
-          <h2 id="lineup-stages" class="lineup-col__title"><span class="mono">Stages</span> Where to catch them, and what to see first</h2>
+          <h2 id="lineup-stages" class="lineup-col__title"><span class="mono">Hear it live</span> Where this sound plays, and what to see first</h2>
           <div data-lineup="stages">${stagesHTML(p)}</div>
         </section>
         ${boothHTML()}

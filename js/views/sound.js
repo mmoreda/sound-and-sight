@@ -1,4 +1,4 @@
-// Sound: who to see next (artists traced from the ones you love, each with a
+// Sound: who to hear next (artists traced from the ones you love, each with a
 // 30-second preview) and where to go (live-music rooms near home).
 
 import { store, uid } from "../store.js";
@@ -9,6 +9,7 @@ import { GENRE_LABEL } from "../sound/genres.js";
 import { planNight, directionsUrl, walkMinutes, milesText } from "../sound/night.js";
 import { KIND_LABEL } from "../sight/classify.js";
 import { player } from "../sound/player.js";
+import { findArtist } from "../api/deezer.js";
 import { boothHTML, syncPlayer } from "../components/booth.js";
 import { artistSearchHTML, bindArtistSearch } from "../components/artist-search.js";
 import { locationPickerHTML, bindLocationPicker } from "../components/location-picker.js";
@@ -16,7 +17,7 @@ import { VENUE_SIZES, label } from "../taxonomy.js";
 
 const KM_PER_MI = 1.609;
 
-const ui = { tab: "artists", crateOpen: false, shown: 8, size: "all", night: null };
+const ui = { tab: "artists", crateOpen: false, shelves: 4, size: "all", night: null };
 
 // Night-out plans per venue id: { status, plan, error, pick }.
 const nights = new Map();
@@ -33,15 +34,15 @@ const host = (name) => document.querySelector(`[data-sound-host="${name}"]`);
 function intro() {
   return `
     <section class="page-head wrap">
-      <p class="kicker">Side A · Live music</p>
+      <p class="kicker">Side A · New music</p>
       <h1>Sound</h1>
-      <p class="page-head__lede">Tell us who you love and how you like a show. We'll trace who to see next, play you thirty seconds of each, and point you at the rooms near home worth the ticket.</p>
+      <p class="page-head__lede">Tell us who you love. We'll find who you haven't heard yet: if you like one artist, here's who else to check out, thirty seconds of each, and where that sound plays near you.</p>
     </section>
     <div class="wrap sight-intro">
       <ol class="soon__list">
         <li><span>01</span>Fill your crate with artists you love</li>
         <li><span>02</span>Tell us your genres, energy and favorite size of room</li>
-        <li><span>03</span>Hear your picks, each with the reasons it made the list</li>
+        <li><span>03</span>Discover who sounds like them, then where to hear it live</li>
       </ol>
       <article class="stub">
         <div class="stub__main">
@@ -87,8 +88,8 @@ function headerHTML(p) {
   const q = p.sound.quiz;
   return `
     <section class="page-head wrap sight-head">
-      <p class="kicker">Sound${p.home ? ` · near ${esc(p.home.city)}` : ""}</p>
-      <h1>Who to see next</h1>
+      <p class="kicker">Sound · traced from your crate</p>
+      <h1>Who to hear next</h1>
       <div class="sight-head__taste">
         <ul class="chips">
           ${q.genres.map((g) => `<li class="chip chip--fill">${esc(GENRE_LABEL[g] ?? g)}</li>`).join("")}
@@ -110,7 +111,7 @@ function tabsHTML() {
   return `
     <div class="wrap">
       <div class="sound-tabs" role="tablist" aria-label="Sound results">
-        ${tab("artists", "Who to see")}
+        ${tab("artists", "New to you")}
         ${tab("songs", "Songs to try")}
         ${tab("venues", "Where to go")}
       </div>
@@ -142,7 +143,7 @@ function playButton(c) {
 
 const tourUrl = (name) => `https://www.songkick.com/search?type=artists&query=${encodeURIComponent(name)}`;
 
-function artistCard(c, { featured = false } = {}) {
+function artistCard(c, { featured = false, h = "h3" } = {}) {
   const a = c.artist;
   const track = c.tracks?.[0];
   const st = player.state();
@@ -159,7 +160,7 @@ function artistCard(c, { featured = false } = {}) {
       </div>
       <div class="poster__body">
         <p class="poster__tier mono">${esc(label(VENUE_SIZES, c.tier))}-sized · ${fansText(a.fans)} fans</p>
-        <h3>${esc(a.name)}</h3>
+        <${h} class="poster__name">${esc(a.name)}</${h}>
         ${track ? `<p class="poster__track"><span class="mono">Side A</span> “${esc(track.title)}”${track.album ? ` <span class="poster__album">from ${esc(track.album)}</span>` : ""}</p>` : ""}
         ${c.reasons.length ? `<ul class="reasons" aria-label="Why it's here">${c.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
         <div class="poster__actions">
@@ -196,7 +197,7 @@ function artistsBody(p) {
   if (recs.status === "empty") {
     return `
       <div class="notice">
-        <p><strong>Your crate is empty.</strong> Add a few artists you love and we'll trace who to see next.</p>
+        <p><strong>Your crate is empty.</strong> Add a few artists you love and we'll find who else to check out.</p>
         <button class="btn btn--small" type="button" data-toggle-crate>Fill my crate</button>
       </div>`;
   }
@@ -221,14 +222,154 @@ function artistsBody(p) {
     return `<div class="notice"><p><strong>We've run out of new names.</strong> Add more artists to your crate to widen the search.</p></div>`;
   }
   const [top, ...rest] = ranked;
+  const shelves = shelvesFrom(rest, p);
+  const shown = shelves.slice(0, ui.shelves);
   return `
     ${recs.status === "refreshing" ? `<p class="sight-note mono"><span class="pulse" aria-hidden="true"></span>Re-tracing your crate…</p>` : ""}
     ${recs.missed.length ? `<p class="sight-note mono">Couldn't find ${esc(recs.missed.join(", "))} on Deezer.</p>` : ""}
-    <p class="kicker sight-top-label">Top pick for you</p>
+    <p class="kicker sight-top-label">Your best new find</p>
     ${artistCard(top, { featured: true })}
-    <div class="poster-grid">${rest.slice(0, ui.shown).map((c) => artistCard(c)).join("")}</div>
-    ${rest.length > ui.shown ? `<p class="sight-more"><button class="btn btn--ghost" type="button" data-show-more>Show ${Math.min(8, rest.length - ui.shown)} more</button></p>` : ""}
+    ${shown.map((s, i) => shelfHTML(s, i, p)).join("")}
+    ${shelves.length > ui.shelves ? `<p class="sight-more"><button class="btn btn--ghost" type="button" data-show-more>More of your artists (${shelves.length - ui.shelves})</button></p>` : ""}
     <p class="sight-credit mono">Related artists, photos and previews from Deezer · Backup previews from iTunes · Traced from ${plural(seedsFrom(p).filter((s) => s.weight > 0).length, "artist")} you love</p>`;
+}
+
+// ---------- "If you like…" shelves ----------
+
+const SHELF_SIZE = 3;
+
+/** Group picks under the artist of yours that led to them most strongly. */
+function shelvesFrom(picks, p) {
+  const shelves = new Map();
+  for (const s of seedsFrom(p)) if (s.weight > 0) shelves.set(s.name.toLowerCase(), { seed: s, items: [] });
+  for (const c of picks) {
+    const links = c.links
+      .filter((l) => l.seed.weight > 0)
+      .sort((a, b) => b.seed.weight * b.closeness - a.seed.weight * a.closeness);
+    for (const l of links) {
+      const shelf = shelves.get(l.seed.name.toLowerCase());
+      if (shelf && shelf.items.length < SHELF_SIZE) {
+        shelf.items.push(c);
+        break;
+      }
+    }
+  }
+  return [...shelves.values()].filter((s) => s.items.length);
+}
+
+
+/** The room size most of a shelf's artists play. */
+function shelfTier(items) {
+  const counts = {};
+  items.forEach((c) => (counts[c.tier] = (counts[c.tier] ?? 0) + 1));
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/** Rooms near home, ranked for you (null until they've loaded). */
+function rankedRooms(p) {
+  if (!p.home || rooms.status !== "ready") return null;
+  // Rooms on your stub wall that the map sources don't list still count.
+  const mine = unlistedRooms(rooms.venues, p).map((h) => ({
+    id: `log:${h.name}`,
+    name: h.name,
+    types: [],
+    capacity: null,
+    distanceKm: null,
+    location: null,
+    website: null,
+    wikipedia: null,
+    source: "log",
+  }));
+  lastRanked = rankVenues([...rooms.venues, ...mine], p);
+  return lastRanked;
+}
+
+/** "Where this sound plays near you": rooms the size these artists play. */
+function shelfRoomsHTML(tier, p) {
+  const where = p.home ? ` near ${esc(p.home.city)}` : "";
+  const head = `<p class="shelf__live-label mono">Hear this sound live${where}</p>`;
+  if (!p.home) {
+    return `${head}<p class="shelf__live-note">Set your home city in <button class="link-button" type="button" data-tab="venues">Where to go</button> to see rooms.</p>`;
+  }
+  if (rooms.status === "error") return `${head}<p class="shelf__live-note">Venue maps are busy right now. Try <button class="link-button" type="button" data-tab="venues">Where to go</button> in a minute.</p>`;
+  const ranked = rankedRooms(p);
+  if (!ranked) return `${head}<p class="shelf__live-note mono"><span class="pulse" aria-hidden="true"></span>Finding rooms…</p>`;
+  const fit = ranked.filter((r) => r.size === tier);
+  const picks = (fit.length ? fit : ranked).slice(0, 2);
+  if (!picks.length) return "";
+  return `
+    ${head}
+    <ul class="shelf__rooms">
+      ${picks
+        .map(
+          (r) => `
+        <li><button class="shelf__room" type="button" data-goto-room="${esc(r.venue.id)}">
+          <strong>${esc(r.venue.name)}</strong>
+          <span class="mono">${esc(label(VENUE_SIZES, r.size))}${r.venue.distanceKm != null ? ` · ${(r.venue.distanceKm / KM_PER_MI).toFixed(1)} mi` : ""}</span>
+          <span class="shelf__room-cta">Plan a night <span aria-hidden="true">→</span></span>
+        </button></li>`
+        )
+        .join("")}
+    </ul>
+    <p class="shelf__live-note">${fit.length ? `${esc(label(VENUE_SIZES, tier))}-sized rooms, where acts like these usually play.` : "The rooms near you that fit your taste best."} Tap <em>Tour dates</em> on any artist to see when they're next in town.</p>`;
+}
+
+function shelfHTML({ seed, items }, i, p) {
+  const fav = p.sound.favorites.find((f) => f.name.toLowerCase() === seed.name.toLowerCase());
+  const lead = seed.favorite
+    ? "If you like"
+    : `You gave them ${stars(Math.round(seed.rating ?? 4))} live${seed.venue ? ` at ${esc(seed.venue)}` : ""}`;
+  const tier = shelfTier(items);
+  return `
+    <section class="shelf" aria-labelledby="shelf-${i}">
+      <header class="shelf__head">
+        ${seedPhotoHTML(seed.name, fav?.picture)}
+        <h3 class="shelf__title" id="shelf-${i}"><span class="mono">${lead}</span> ${esc(seed.name)}</h3>
+        <p class="shelf__then">check out <span aria-hidden="true">↓</span></p>
+      </header>
+      <div class="poster-grid poster-grid--shelf">${items.map((c) => artistCard(c, { h: "h4" })).join("")}</div>
+      <div class="shelf__live" data-shelf-rooms="${esc(tier)}">${shelfRoomsHTML(tier, p)}</div>
+    </section>`;
+}
+
+// Photos for the artists of yours that head each shelf (looked up once).
+const seedPhotos = new Map();
+
+function seedPhotoHTML(name, saved) {
+  const src = saved ?? seedPhotos.get(name.toLowerCase());
+  return `<span class="shelf__seed" aria-hidden="true" data-seed="${esc(name)}">${src ? `<img src="${esc(src)}" alt="" width="56" height="56" loading="lazy">` : `<span>${esc(name[0])}</span>`}</span>`;
+}
+
+function fillSeedPhotos() {
+  document.querySelectorAll(".shelf__seed[data-seed]:not(:has(img))").forEach(async (el) => {
+    const name = el.dataset.seed;
+    try {
+      const artist = await findArtist(name);
+      if (!artist?.picture) return;
+      seedPhotos.set(name.toLowerCase(), artist.picture);
+      document.querySelectorAll(`.shelf__seed[data-seed="${CSS.escape(name)}"]`).forEach((s) => (s.outerHTML = seedPhotoHTML(name)));
+    } catch {
+      // The initial stays.
+    }
+  });
+}
+
+/** Refresh just the room strips (rooms load separately from artists). */
+function paintShelfRooms() {
+  const p = store.get();
+  document.querySelectorAll("[data-shelf-rooms]").forEach((el) => {
+    el.innerHTML = shelfRoomsHTML(el.dataset.shelfRooms, p);
+  });
+}
+
+async function gotoRoom(root, id) {
+  selectTab(root, "venues");
+  ui.size = "all";
+  const done = toggleNight(id, { open: true });
+  const scroll = () => document.getElementById(nightId({ id }))?.closest(".room")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  requestAnimationFrame(scroll);
+  await done;
+  scroll();
 }
 
 // ---------- Songs to try (the mixtape) ----------
@@ -451,20 +592,7 @@ function venuesBody(p) {
     return `<div class="sound-loading" aria-busy="true"><div class="sound-loading__record" aria-hidden="true"></div><p class="mono" role="status">Checking which rooms have a stage…</p></div>`;
   }
 
-  // Rooms on your stub wall that the map sources don't list still count.
-  const mine = unlistedRooms(rooms.venues, p).map((h) => ({
-    id: `log:${h.name}`,
-    name: h.name,
-    types: [],
-    capacity: null,
-    distanceKm: null,
-    location: null,
-    website: null,
-    wikipedia: null,
-    source: "log",
-  }));
-  const ranked = rankVenues([...rooms.venues, ...mine], p);
-  lastRanked = ranked;
+  const ranked = rankedRooms(p);
   const counts = {};
   ranked.forEach((r) => (counts[r.size] = (counts[r.size] ?? 0) + 1));
   const list = ranked.filter((r) => ui.size === "all" || r.size === ui.size);
@@ -592,6 +720,7 @@ function keepFocus(el, fn) {
 function paintArtists() {
   const el = host("artists");
   if (el) keepFocus(el, () => (el.innerHTML = artistsBody(store.get())));
+  fillSeedPhotos();
   const songs = host("songs");
   if (songs) keepFocus(songs, () => (songs.innerHTML = songsBody(store.get())));
 }
@@ -599,6 +728,7 @@ function paintArtists() {
 function paintRooms() {
   const el = host("venues");
   if (el) keepFocus(el, () => (el.innerHTML = venuesBody(store.get())));
+  paintShelfRooms();
 }
 
 // ---------- Actions ----------
@@ -661,7 +791,7 @@ function play(id) {
 
 function selectTab(root, key, { focus = false } = {}) {
   ui.tab = key;
-  root.querySelectorAll("[data-tab]").forEach((t) => {
+  root.querySelectorAll('[role="tab"][data-tab]').forEach((t) => {
     const on = t.dataset.tab === key;
     t.setAttribute("aria-selected", String(on));
     t.tabIndex = on ? 0 : -1;
@@ -683,7 +813,7 @@ export default {
         ${headerHTML(p)}
         ${tabsHTML()}
         <div class="wrap sight-results" role="tabpanel" id="panel-artists" aria-labelledby="tab-artists" ${ui.tab === "artists" ? "" : "hidden"}>
-          <h2 class="visually-hidden">Artists to see next</h2>
+          <h2 class="visually-hidden">Artists new to you</h2>
           <div data-sound-host="artists">${artistsBody(p)}</div>
         </div>
         <div class="wrap sight-results" role="tabpanel" id="panel-songs" aria-labelledby="tab-songs" ${ui.tab === "songs" ? "" : "hidden"}>
@@ -703,7 +833,9 @@ export default {
     if (!root) return;
     const p = store.get();
     ensureRecs(p);
-    if (ui.tab === "venues") ensureRooms(p);
+    fillSeedPhotos();
+    // Rooms feed the "hear this sound live" strips too, so load them now.
+    ensureRooms(p);
     syncPlayer(player.state());
 
     const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -758,9 +890,10 @@ export default {
         return paintRooms();
       }
       if (find("[data-show-more]")) {
-        ui.shown += 8;
+        ui.shelves += 3;
         return paintArtists();
       }
+      if ((el = find("[data-goto-room]"))) return gotoRoom(root, el.dataset.gotoRoom);
       if (find("[data-retry]")) {
         recs.status = "idle";
         return ensureRecs(store.get());

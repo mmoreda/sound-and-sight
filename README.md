@@ -1,8 +1,9 @@
 # Sound & Sight
 
-A field guide to your next night out. Sound & Sight learns your taste in live
-music, museums and galleries. It then recommends shows and rooms near you and
-explains each pick.
+A field guide to your next night out. Sound & Sight learns your taste in music,
+museums and galleries, then finds artists you haven't heard yet, maps how they
+connect, and points you to the venues and museums near you worth the trip. It
+explains every pick.
 
 - **Sound:** a diagnostic (favorite artists, genres, energy, room size), then
   "who to hear next": for each artist you love, the ones you haven't heard

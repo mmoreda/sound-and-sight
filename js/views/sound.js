@@ -3,7 +3,7 @@
 
 import { store, uid } from "../store.js";
 import { esc, toast, stars, plural } from "../ui.js";
-import { seedsFrom, seedSignature, gather, rank, fansText } from "../sound/recommend.js";
+import { seedsFrom, seedSignature, gather, enrich, rank, fansText } from "../sound/recommend.js";
 import { loadWikidataVenues, loadOsmVenues, mergeVenues, rankVenues, unlistedRooms } from "../sound/venues.js";
 import { GENRE_LABEL } from "../sound/genres.js";
 import { planNight, directionsUrl, walkMinutes, milesText } from "../sound/night.js";
@@ -24,7 +24,16 @@ const nights = new Map();
 let lastRanked = [];
 
 // Recommendations: "loading" (first time), "refreshing" (old list still shown), "ready", "empty", "error".
-let recs = { status: "idle", sig: null, candidates: [], progress: null, missed: [], error: null };
+let recs = { status: "idle", sig: null, candidates: [], reserve: [], progress: null, missed: [], error: null };
+
+// Batches: artists already shown on each tab this visit drop out, so every
+// "New batch" brings faces you haven't seen. More come from recs.reserve.
+const seen = { artists: new Set(), songs: new Set() };
+const batch = { artists: 1, songs: 1 };
+const digging = { artists: false, songs: false };
+// Exactly who was last drawn on each tab (the list can re-rank underneath
+// while the next batch loads in the background).
+const drawn = { artists: [], songs: [] };
 let rooms = { status: "idle", key: null, venues: [], osm: "pending", error: null };
 
 const host = (name) => document.querySelector(`[data-sound-host="${name}"]`);
@@ -215,23 +224,127 @@ function artistsBody(p) {
   }
   if (recs.status === "loading" || recs.status === "idle") return loadingHTML();
 
-  // Anyone you've since added, logged or skipped drops out right away.
-  const hide = [...p.sound.skipped, ...p.sound.favorites.map((f) => f.name), ...p.sound.log.map((s) => s.artist)];
-  const ranked = rank(recs.candidates, p.sound.quiz, hide);
-  if (!ranked.length) {
-    return `<div class="notice"><p><strong>We've run out of new names.</strong> Add more artists to your crate to widen the search.</p></div>`;
+  // Anyone you've since added, logged or skipped drops out right away, and
+  // so does anyone from an earlier batch.
+  const { top, shelves: shown, all: shelves, shown: onScreen } = artistBatch(p);
+  drawn.artists = onScreen.map((c) => c.artist.name.toLowerCase());
+  if (!top) {
+    return recs.reserve.length || seen.artists.size
+      ? `<div class="notice"><p><strong>You've been through this batch.</strong> Dig up the next one.</p>${batchButton("artists")}</div>`
+      : `<div class="notice"><p><strong>We've run out of new names.</strong> Add more artists to your crate to widen the search.</p></div>`;
   }
-  const [top, ...rest] = ranked;
-  const shelves = shelvesFrom(rest, p);
-  const shown = shelves.slice(0, ui.shelves);
   return `
+    ${batchBarHTML(p)}
     ${recs.status === "refreshing" ? `<p class="sight-note mono"><span class="pulse" aria-hidden="true"></span>Re-tracing your crate…</p>` : ""}
     ${recs.missed.length ? `<p class="sight-note mono">Couldn't find ${esc(recs.missed.join(", "))} on Deezer.</p>` : ""}
     <p class="kicker sight-top-label">Your best new find</p>
     ${artistCard(top, { featured: true })}
     ${shown.map((s, i) => shelfHTML(s, i, p)).join("")}
-    ${shelves.length > ui.shelves ? `<p class="sight-more"><button class="btn btn--ghost" type="button" data-show-more>More of your artists (${shelves.length - ui.shelves})</button></p>` : ""}
+    <div class="sight-more batch-more">
+      ${shelves.length > ui.shelves ? `<button class="btn btn--ghost" type="button" data-show-more>More of your artists (${shelves.length - ui.shelves})</button>` : ""}
+      ${batchButton("artists", { label: "Not feeling these? New batch", ghost: shelves.length > ui.shelves })}
+    </div>
     <p class="sight-credit mono">Related artists, photos and previews from Deezer · Backup previews from iTunes · Traced from ${plural(seedsFrom(p).filter((s) => s.weight > 0).length, "artist")} you love</p>`;
+}
+
+// ---------- Batches ----------
+
+/** Ranked picks that haven't been shown on this tab yet. */
+function freshRanked(p, kind) {
+  const hide = [...p.sound.skipped, ...p.sound.favorites.map((f) => f.name), ...p.sound.log.map((s) => s.artist)];
+  return rank(recs.candidates, p.sound.quiz, hide).filter(
+    (c) => !seen[kind].has(c.artist.name.toLowerCase()) && (kind === "artists" || c.tracks?.length)
+  );
+}
+
+/** Who's on screen in the New to you tab right now. */
+function artistBatch(p) {
+  const [top, ...rest] = freshRanked(p, "artists");
+  if (!top) return { top: null, shelves: [], all: [], shown: [] };
+  // Rotate which of your artists lead, so each batch opens somewhere new.
+  const grouped = shelvesFrom(rest, p);
+  const start = grouped.length ? ((batch.artists - 1) * 4) % grouped.length : 0;
+  const all = [...grouped.slice(start), ...grouped.slice(0, start)];
+  const shelves = all.slice(0, ui.shelves);
+  return { top, shelves, all, shown: [top, ...shelves.flatMap((s) => s.items)] };
+}
+
+function pileSize(p, kind) {
+  const fresh = freshRanked(p, kind);
+  const onScreen = kind === "artists" ? artistBatch(p).shown.length : new Set(mixtape(p).map((s) => s.artistId)).size;
+  return Math.max(0, fresh.length - onScreen) + recs.reserve.length;
+}
+
+function batchButton(kind, { label = kind === "songs" ? "New tape" : "New batch", ghost = false } = {}) {
+  const busy = digging[kind];
+  return `<button class="btn ${ghost ? "btn--ghost" : "btn--sound"} btn--small batch-btn${busy ? " is-busy" : ""}" type="button" data-new-batch="${kind}" ${busy ? 'aria-disabled="true"' : ""}>
+      <span class="batch-btn__icon" aria-hidden="true">↻</span> ${busy ? "Digging…" : label}
+    </button>`;
+}
+
+function batchBarHTML(p) {
+  const left = pileSize(p, "artists");
+  return `
+    <div class="batch-bar">
+      <p class="batch-bar__count"><span class="batch-bar__num">Batch ${batch.artists}</span> <span class="mono">${left ? `${left} more artists in the pile` : "Last of the pile"}</span></p>
+      ${batchButton("artists")}
+    </div>`;
+}
+
+/**
+ * Keep this batch plus the next one's worth of unseen picks ready, digging
+ * into the reserve. `quiet` is the background prefetch: it never resets.
+ */
+async function topUp(p, kind, { quiet = false } = {}) {
+  const need = kind === "artists" ? 36 : 22;
+  const sig = recs.sig;
+  while (freshRanked(p, kind).length < need && recs.reserve.length) {
+    const next = recs.reserve.splice(0, 16);
+    await enrich(next);
+    if (recs.sig !== sig) return;
+    recs.candidates.push(...next);
+  }
+  if (!quiet && !freshRanked(p, kind).length) {
+    seen[kind].clear();
+    batch[kind] = 0;
+    toast("That's everyone we found. Back to the top of the pile.");
+  }
+}
+
+async function newBatch(kind) {
+  if (digging[kind] || (recs.status !== "ready" && recs.status !== "refreshing")) return;
+  const p = store.get();
+  drawn[kind].forEach((id) => seen[kind].add(id));
+  if (kind === "songs" && player.state().key?.startsWith("song:")) player.stop();
+  digging[kind] = true;
+  paintArtists();
+  try {
+    await topUp(p, kind);
+  } finally {
+    digging[kind] = false;
+  }
+  batch[kind] += 1;
+  if (kind === "artists") ui.shelves = 4;
+  paintArtists();
+  prefetch();
+  const panel = document.getElementById(`panel-${kind}`);
+  if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** Load the next batch in the background so the button feels instant. */
+let prefetching = false;
+async function prefetch() {
+  if (prefetching || !recs.reserve.length) return;
+  prefetching = true;
+  try {
+    const p = store.get();
+    await topUp(p, "artists", { quiet: true });
+    await topUp(p, "songs", { quiet: true });
+  } catch {
+    // It'll dig on demand instead.
+  } finally {
+    prefetching = false;
+  }
 }
 
 // ---------- "If you like…" shelves ----------
@@ -381,8 +494,7 @@ const TAPE_SECOND_SONGS = 6;
  *  each of the top ten, then a second song from the top six. */
 function mixtape(p) {
   if (recs.status !== "ready" && recs.status !== "refreshing") return [];
-  const hide = [...p.sound.skipped, ...p.sound.favorites.map((f) => f.name), ...p.sound.log.map((s) => s.artist)];
-  const ranked = rank(recs.candidates, p.sound.quiz, hide).filter((c) => c.tracks?.length);
+  const ranked = freshRanked(p, "songs");
   const song = (c, t) => ({
     key: `song:${t.id}`,
     artistId: c.artist.id,
@@ -427,9 +539,12 @@ function songsBody(p) {
   if (recs.status !== "ready" && recs.status !== "refreshing") return artistsBody(p);
   const songs = mixtape(p);
   if (!songs.length) {
-    return `<div class="notice"><p><strong>No songs to suggest yet.</strong> Add more artists to your crate to widen the search.</p></div>`;
+    return recs.reserve.length || seen.songs.size
+      ? `<div class="notice"><p><strong>That tape's played out.</strong> Dub the next one.</p>${batchButton("songs")}</div>`
+      : `<div class="notice"><p><strong>No songs to suggest yet.</strong> Add more artists to your crate to widen the search.</p></div>`;
   }
   const artists = new Set(songs.map((s) => s.artist)).size;
+  drawn.songs = songs.map((s) => s.artist.toLowerCase());
   const st = player.state();
   const rolling = Boolean(st.queue && st.playing);
   return `
@@ -439,11 +554,15 @@ function songsBody(p) {
           <span class="tape__reel"></span><span class="tape__window"></span><span class="tape__reel"></span>
         </div>
         <div class="tape__text">
-          <p class="kicker">Side A · mixed from your crate</p>
+          <p class="kicker">Tape ${batch.songs} · mixed from your crate</p>
           <p class="tape__title">Songs to try</p>
           <p class="tape__meta mono">${songs.length} songs · ${artists} artists who sound like yours · about ${Math.round((songs.length * 30) / 60)} minutes of previews</p>
         </div>
-        <button class="btn btn--sound tape__play" type="button" data-tape-play>${rolling ? "❚❚ Pause the tape" : "▶ Play the tape"}</button>
+        <div class="tape__buttons">
+          <button class="btn btn--sound tape__play" type="button" data-tape-play>${rolling ? "❚❚ Pause the tape" : "▶ Play the tape"}</button>
+          ${batchButton("songs", { ghost: true })}
+          <p class="tape__pile mono">${pileSize(p, "songs")} more artists in the pile</p>
+        </div>
       </div>
       <ol class="tracklist">${songs.map(trackRow).join("")}</ol>
     </section>
@@ -626,7 +745,7 @@ async function ensureRecs(p) {
   const sig = seedSignature(seeds);
   if (recs.sig === sig && recs.status !== "idle") return;
   if (!seeds.some((s) => s.weight > 0)) {
-    recs = { ...recs, status: "empty", sig, candidates: [] };
+    recs = { ...recs, status: "empty", sig, candidates: [], reserve: [] };
     paintArtists();
     return;
   }
@@ -634,6 +753,12 @@ async function ensureRecs(p) {
   // a different profile or a smaller crate gets a clean loading state.
   const names = seeds.map((s) => s.name.toLowerCase());
   const hadList = recs.candidates.length > 0 && (recs.seedNames ?? []).every((n) => names.includes(n));
+  if (!hadList) {
+    seen.artists.clear();
+    seen.songs.clear();
+    batch.artists = 1;
+    batch.songs = 1;
+  }
   recs = {
     ...recs,
     status: hadList ? "refreshing" : "loading",
@@ -662,7 +787,10 @@ async function ensureRecs(p) {
     const result = await gather(p, seeds, onProgress);
     if (recs.sig !== sig) return;
     if (!result.resolvedSeeds) throw new Error("Deezer didn't recognize any of your artists, or didn't answer.");
-    recs = { ...recs, status: "ready", candidates: result.candidates, missed: result.missedSeeds };
+    recs = { ...recs, status: "ready", candidates: result.candidates, reserve: result.reserve, missed: result.missedSeeds };
+    paintArtists();
+    prefetch();
+    return;
   } catch (err) {
     if (recs.sig !== sig) return;
     recs = hadList ? { ...recs, status: "ready" } : { ...recs, status: "error", error: err.message };
@@ -711,7 +839,7 @@ async function ensureRooms(p) {
 
 function keepFocus(el, fn) {
   const active = document.activeElement;
-  const sel = ["data-play", "data-tape-play", "data-size", "data-show-more", "data-night", "data-night-pick"].find((a) => active?.hasAttribute?.(a));
+  const sel = ["data-play", "data-tape-play", "data-new-batch", "data-size", "data-show-more", "data-night", "data-night-pick"].find((a) => active?.hasAttribute?.(a));
   const value = sel ? active.getAttribute(sel) : null;
   fn();
   if (sel) el.querySelector(`[${sel}${value ? `="${CSS.escape(value)}"` : ""}]`)?.focus({ preventScroll: true });
@@ -894,6 +1022,7 @@ export default {
         return paintArtists();
       }
       if ((el = find("[data-goto-room]"))) return gotoRoom(root, el.dataset.gotoRoom);
+      if ((el = find("[data-new-batch]"))) return newBatch(el.dataset.newBatch);
       if (find("[data-retry]")) {
         recs.status = "idle";
         return ensureRecs(store.get());

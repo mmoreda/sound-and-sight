@@ -90,12 +90,26 @@ export async function gather(profile, seeds, onProgress = () => {}) {
   }
 
   const positive = (c) => c.links.reduce((sum, l) => sum + Math.max(0, l.seed.weight) * l.closeness, 0);
-  const shortlist = [...pool.values()].sort((a, b) => positive(b) - positive(a)).slice(0, ENRICH);
+  const sorted = [...pool.values()].sort((a, b) => positive(b) - positive(a));
+  const shortlist = sorted.slice(0, ENRICH);
+  await enrich(shortlist, onProgress);
 
+  return {
+    candidates: shortlist,
+    // Everyone else related to your crate, strongest first, not yet enriched.
+    // The Sound page draws new batches from here.
+    reserve: sorted.slice(ENRICH),
+    resolvedSeeds: resolved.filter((r) => r.artist).length,
+    missedSeeds: resolved.filter((r) => !r.artist).map((r) => r.seed.name),
+  };
+}
+
+/** Fetch a preview track and genres for each candidate (in place). */
+export async function enrich(list, onProgress = () => {}) {
   let enriched = 0;
-  onProgress({ done: 0, total: shortlist.length, phase: "tracks" });
+  onProgress({ done: 0, total: list.length, phase: "tracks" });
   await Promise.all(
-    shortlist.map(async (c) => {
+    list.map(async (c) => {
       try {
         c.tracks = await topTracks(c.artist.id, 3);
         const albumId = c.tracks[0]?.albumId;
@@ -105,16 +119,11 @@ export async function gather(profile, seeds, onProgress = () => {}) {
         c.genres = c.genres ?? [];
       } finally {
         enriched += 1;
-        onProgress({ done: enriched, total: shortlist.length, phase: "tracks" });
+        onProgress({ done: enriched, total: list.length, phase: "tracks" });
       }
     })
   );
-
-  return {
-    candidates: shortlist,
-    resolvedSeeds: resolved.filter((r) => r.artist).length,
-    missedSeeds: resolved.filter((r) => !r.artist).map((r) => r.seed.name),
-  };
+  return list;
 }
 
 // ---------- Scoring (no network, so it re-runs instantly) ----------

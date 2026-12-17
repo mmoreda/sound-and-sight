@@ -56,7 +56,8 @@ function render({ navigated = false } = {}) {
   };
 
   if (navigated && document.startViewTransition && !reducedMotion.matches) {
-    document.startViewTransition(draw);
+    // A quick second click skips the first transition; that is expected, not an error.
+    document.startViewTransition(draw).ready.catch(() => {});
   } else {
     draw();
   }

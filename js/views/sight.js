@@ -36,7 +36,7 @@ function intro() {
       <h1>Sight</h1>
       <p class="page-head__lede">Start with a picture quiz built from the Art Institute of Chicago's collection. Then we'll find the museums and galleries near you that fit what you picked, and tell you why.</p>
     </section>
-    <section class="wrap sight-intro">
+    <div class="wrap sight-intro">
       <ol class="soon__list">
         <li><span>01</span>Tap the artworks that stop you</li>
         <li><span>02</span>Tell us your pace, price and kind of room</li>
@@ -54,7 +54,7 @@ function intro() {
         </div>
         <div class="stub__tear" aria-hidden="true"><span>Admit one</span></div>
       </article>
-    </section>`;
+    </div>`;
 }
 
 function placeholderArt(place) {
@@ -373,7 +373,10 @@ export default {
     return `
       <div data-tone="sight">
         ${headerHTML(p)}
-        <section class="wrap sight-results" data-sight-host aria-live="polite">${body(p)}</section>
+        <section class="wrap sight-results" aria-labelledby="sight-results-title">
+          <h2 class="visually-hidden" id="sight-results-title">Places near you</h2>
+          <div data-sight-host aria-live="polite">${body(p)}</div>
+        </section>
       </div>`;
   },
 

@@ -32,7 +32,7 @@ function nowShowing(profile) {
           <div><strong>${s.visits}</strong><span>Visits</span></div>
           <div><strong>${s.favorites}</strong><span>Favorites</span></div>
         </div>
-        ${best ? `<p class="now-showing__note">Top of the wall: <strong>${bestName}</strong>, ${formatDate(best.date)} <span aria-label="${best.rating} out of 5 stars">${stars(best.rating)}</span></p>` : ""}
+        ${best ? `<p class="now-showing__note">Top of the wall: <strong>${bestName}</strong>, ${formatDate(best.date)} <span role="img" aria-label="${best.rating} out of 5 stars">${stars(best.rating)}</span></p>` : ""}
         <a class="btn btn--small" href="#/profile">See your taste cards <span class="arrow" aria-hidden="true">→</span></a>
       </div>
       <div class="stub__tear" aria-hidden="true">

@@ -30,7 +30,7 @@ function intro() {
       <h1>Sound</h1>
       <p class="page-head__lede">Tell us who you love and how you like a show. We'll trace who to see next, play you thirty seconds of each, and point you at the rooms near home worth the ticket.</p>
     </section>
-    <section class="wrap sight-intro">
+    <div class="wrap sight-intro">
       <ol class="soon__list">
         <li><span>01</span>Fill your crate with artists you love</li>
         <li><span>02</span>Tell us your genres, energy and favorite size of room</li>
@@ -48,7 +48,7 @@ function intro() {
         </div>
         <div class="stub__tear" aria-hidden="true"><span>Admit one</span></div>
       </article>
-    </section>`;
+    </div>`;
 }
 
 // ---------- Header, crate and tabs ----------
@@ -197,8 +197,8 @@ function artistsBody(p) {
       <article class="stub sight-error">
         <div class="stub__main">
           <p class="kicker">Needle skipped</p>
-          <h2>Couldn't reach Deezer</h2>
-          <p>${esc(recs.error)} It's a free public service and sometimes gets busy.</p>
+          <h2>Couldn't trace your crate</h2>
+          <p>${esc(recs.error)} Check the spelling of the artists in your crate, or try again in a minute: Deezer is a free public service and sometimes gets busy.</p>
           <button class="btn btn--sound btn--small" type="button" data-retry>Try again</button>
         </div>
         <div class="stub__tear" aria-hidden="true"><span>Back soon</span></div>
@@ -238,7 +238,7 @@ function roomRow(r) {
   ].filter(Boolean);
   return `
     <li class="room${r.history ? " is-been" : ""}">
-      <span class="room__score" aria-label="${r.score}% match">${r.score}</span>
+      <span class="room__score" role="img" aria-label="${r.score}% match">${r.score}</span>
       <div class="room__main">
         <h3>${esc(v.name)}</h3>
         <p class="room__facts mono">${facts.map(esc).join(" · ")}</p>
@@ -535,8 +535,14 @@ export default {
       <div data-tone="sound" data-sound-root>
         ${headerHTML(p)}
         ${tabsHTML()}
-        <section class="wrap sight-results" role="tabpanel" id="panel-artists" aria-labelledby="tab-artists" data-sound-host="artists" ${ui.tab === "artists" ? "" : "hidden"}>${artistsBody(p)}</section>
-        <section class="wrap sight-results" role="tabpanel" id="panel-venues" aria-labelledby="tab-venues" data-sound-host="venues" ${ui.tab === "venues" ? "" : "hidden"}>${venuesBody(p)}</section>
+        <div class="wrap sight-results" role="tabpanel" id="panel-artists" aria-labelledby="tab-artists" ${ui.tab === "artists" ? "" : "hidden"}>
+          <h2 class="visually-hidden">Artists to see next</h2>
+          <div data-sound-host="artists">${artistsBody(p)}</div>
+        </div>
+        <div class="wrap sight-results" role="tabpanel" id="panel-venues" aria-labelledby="tab-venues" ${ui.tab === "venues" ? "" : "hidden"}>
+          <h2 class="visually-hidden">Live-music rooms near you</h2>
+          <div data-sound-host="venues">${venuesBody(p)}</div>
+        </div>
         ${boothHTML()}
       </div>`;
   },

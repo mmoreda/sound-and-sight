@@ -8,6 +8,10 @@ explains each pick.
   "who to see next" (traced through related artists, with a 30-second preview
   of each) and "where to go" (live-music rooms near you). Every pick lists the
   reasons it made the cut.
+- **Your Lineup:** one page set like a festival poster. Your favorites
+  headline, artists who sound like them are the undercard, the rooms near you
+  that fit are the stages, and each stage comes with a museum for the
+  afternoon before doors. Every act has a preview and a tour-dates link.
 - **Make a night of it:** on any venue, pair the show with a museum or gallery
   within walking distance, picked with your Sight taste card. This is where
   the two halves meet.

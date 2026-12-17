@@ -46,6 +46,8 @@ async function recover() {
       const fresh = list.find((t) => t.title === track.title) ?? list[0] ?? null;
       if (fresh && current === track) {
         track.url = fresh.preview;
+        track.title ??= fresh.title;
+        track.link ??= fresh.link;
         return start();
       }
     } catch {
@@ -81,7 +83,8 @@ audio.addEventListener("ended", () => {
 
 // Leaving the Sound room stops the music.
 window.addEventListener("hashchange", () => {
-  if (!location.hash.startsWith("#/sound")) player.stop();
+  // The Sound and Lineup pages share the player; anywhere else, stop.
+  if (!/^#\/(sound|lineup)/.test(location.hash)) player.stop();
 });
 
 export const player = {

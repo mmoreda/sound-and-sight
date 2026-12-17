@@ -676,6 +676,184 @@
   }
 }
 
+/* ---------- Make a night of it ---------- */
+
+.room__night {
+  grid-column: 2 / -1;
+}
+
+.night-plan {
+  margin-top: var(--space-4);
+  padding: var(--space-5);
+  background:
+    linear-gradient(90deg, rgb(214 62 38 / 0.07), rgb(43 95 180 / 0.07)),
+    var(--paper);
+  border: var(--rule);
+  box-shadow: var(--shadow-sm);
+  animation: card-in 0.35s var(--ease-out) both;
+}
+
+.night-plan__head {
+  margin: 0 0 var(--space-4);
+  font-size: 0.95rem;
+}
+
+.night-plan__head .mono {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.night-plan__plan {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The route line from the museum (blue) to the show (red). */
+.night-plan__plan::before {
+  content: "";
+  position: absolute;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  left: 0.42rem;
+  width: 3px;
+  background: linear-gradient(var(--sight), var(--sound));
+}
+
+.night-plan__step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1rem 5.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.night-plan__step::before {
+  content: "";
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-top: 0.2rem;
+  border: 3px solid var(--sight);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.night-plan__step--walk::before {
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: 0.35rem 0 0 0.18rem;
+  border: 0;
+  background: var(--ink-3);
+}
+
+.night-plan__step--show::before {
+  border-color: var(--sound);
+  background: var(--sound);
+}
+
+.night-plan__when {
+  padding-top: 0.1rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.night-plan__step p {
+  margin: 0;
+}
+
+.night-plan__name {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.night-plan__step:first-child .night-plan__name {
+  color: var(--sight-ink);
+}
+
+.night-plan__meta {
+  margin: 0.25rem 0 0.5rem !important;
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.night-plan__meta a,
+.night-plan__dir {
+  color: var(--ink);
+  font-size: var(--text-xs);
+  text-underline-offset: 3px;
+}
+
+.night-plan .reasons li::before {
+  color: var(--sight-ink);
+}
+
+.night-plan__swap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--ink-3);
+}
+
+.night-plan__swap .mono {
+  margin-right: var(--space-2);
+  font-size: var(--text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.night-plan__note,
+.night-plan__empty,
+.night-plan__loading {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+.night-plan__loading {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-style: normal;
+}
+
+@media (max-width: 640px) {
+  .room__night {
+    grid-column: 1 / -1;
+  }
+
+  .night-plan__step {
+    grid-template-columns: 1rem minmax(0, 1fr);
+  }
+
+  .night-plan__when {
+    grid-column: 2;
+  }
+
+  .night-plan__step > div {
+    grid-column: 2;
+  }
+}
+
 .link-button {
   padding: 0;
   background: none;

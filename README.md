@@ -8,6 +8,9 @@ explains each pick.
   "who to see next" (traced through related artists, with a 30-second preview
   of each) and "where to go" (live-music rooms near you). Every pick lists the
   reasons it made the cut.
+- **Make a night of it:** on any venue, pair the show with a museum or gallery
+  within walking distance, picked with your Sight taste card. This is where
+  the two halves meet.
 - **Sight:** a picture quiz built from real museum collections, then museums and
   galleries near you that match it.
 - **Stub Wall:** every show and visit pinned up as a ticket stub. Your ratings

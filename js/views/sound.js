@@ -6,6 +6,8 @@ import { esc, toast, stars, plural } from "../ui.js";
 import { seedsFrom, seedSignature, gather, rank, fansText } from "../sound/recommend.js";
 import { loadWikidataVenues, loadOsmVenues, mergeVenues, rankVenues, unlistedRooms } from "../sound/venues.js";
 import { GENRE_LABEL } from "../sound/genres.js";
+import { planNight, directionsUrl, walkMinutes, milesText } from "../sound/night.js";
+import { KIND_LABEL } from "../sight/classify.js";
 import { player } from "../sound/player.js";
 import { artistSearchHTML, bindArtistSearch } from "../components/artist-search.js";
 import { locationPickerHTML, bindLocationPicker } from "../components/location-picker.js";
@@ -13,7 +15,11 @@ import { VENUE_SIZES, label } from "../taxonomy.js";
 
 const KM_PER_MI = 1.609;
 
-const ui = { tab: "artists", crateOpen: false, shown: 8, size: "all" };
+const ui = { tab: "artists", crateOpen: false, shown: 8, size: "all", night: null };
+
+// Night-out plans per venue id: { status, plan, error, pick }.
+const nights = new Map();
+let lastRanked = [];
 
 // Recommendations: "loading" (first time), "refreshing" (old list still shown), "ready", "empty", "error".
 let recs = { status: "idle", sig: null, candidates: [], progress: null, missed: [], error: null };
@@ -225,6 +231,84 @@ function artistsBody(p) {
 
 // ---------- Venues ----------
 
+const nightId = (v) => `night-${v.id.replace(/[^a-z0-9]+/gi, "-")}`;
+
+function nightHTML(v) {
+  const n = nights.get(v.id);
+  const wrap = (inner) => `<div class="night-plan" id="${nightId(v)}" aria-live="polite">${inner}</div>`;
+
+  if (!n || n.status === "loading") {
+    return wrap(`<p class="night-plan__loading mono"><span class="pulse" aria-hidden="true"></span>Walking the blocks around ${esc(v.name)}…</p>`);
+  }
+  if (n.status === "error") {
+    return wrap(`<p>${esc(n.error)}</p><button class="btn btn--small" type="button" data-night-retry>Try again</button>`);
+  }
+  const { plan } = n;
+  if (!plan.stops.length) {
+    return wrap(`<p class="night-plan__empty">No museums or galleries within a short ride of ${esc(v.name)}. Just go for the music.</p>`);
+  }
+
+  const stop = plan.stops[n.pick] ?? plan.stops[0];
+  const p = stop.place;
+  const trip = plan.ride ? `A short ride (${milesText(stop.km)})` : `A ${walkMinutes(stop.km)}-minute walk (${milesText(stop.km)})`;
+  const others = plan.stops.map((s, i) => ({ s, i })).filter(({ i }) => i !== (plan.stops[n.pick] ? n.pick : 0));
+
+  return wrap(`
+    <p class="night-plan__head"><span class="mono">Make a night of it</span>
+      ${plan.personal ? "Picked with your Sight taste card." : `Generic picks for now. <a href="#/sight/quiz">Take the Sight quiz</a> to make them yours.`}</p>
+    <ol class="night-plan__plan">
+      <li class="night-plan__step">
+        <span class="night-plan__when mono">Afternoon</span>
+        <div>
+          <p class="night-plan__name">${esc(p.name)}</p>
+          <p class="night-plan__meta mono">${esc(KIND_LABEL[p.primary] ?? "Museum")} · ${stop.score}% match${p.fee === false ? " · Free" : ""}</p>
+          ${stop.reasons.length ? `<ul class="reasons">${stop.reasons.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+        </div>
+      </li>
+      <li class="night-plan__step night-plan__step--walk">
+        <span class="night-plan__when mono">Then</span>
+        <div>
+          <p>${trip} to ${esc(v.name)}.</p>
+          ${p.location ? `<a class="night-plan__dir mono" href="${directionsUrl(p.location, plan.location, plan.ride)}" target="_blank" rel="noopener">${plan.ride ? "Directions" : "Walking directions"} ↗</a>` : ""}
+        </div>
+      </li>
+      <li class="night-plan__step night-plan__step--show">
+        <span class="night-plan__when mono">Doors</span>
+        <div>
+          <p class="night-plan__name">${esc(v.name)}</p>
+          <p class="night-plan__meta mono">${v.website ? `<a href="${esc(v.website)}" target="_blank" rel="noopener">See who's playing ↗</a>` : "Check tonight's lineup"}</p>
+        </div>
+      </li>
+    </ol>
+    ${
+      others.length
+        ? `<div class="night-plan__swap"><span class="mono">Or swap in</span>${others
+            .map(({ s, i }) => `<button class="filter-chip" type="button" data-night-pick="${i}">${esc(s.place.name)} <span>${milesText(s.km)}</span></button>`)
+            .join("")}</div>`
+        : ""
+    }
+    <p class="night-plan__note">Most museums close around 5, so go in the afternoon and eat on the way.</p>`);
+}
+
+async function toggleNight(id, { open } = {}) {
+  const opening = open ?? ui.night !== id;
+  ui.night = opening ? id : null;
+  if (ui.night && !nights.has(id)) {
+    const r = lastRanked.find((x) => x.venue.id === id);
+    if (!r) return;
+    nights.set(id, { status: "loading", pick: 0 });
+    paintRooms();
+    try {
+      const plan = await planNight(r.venue, store.get());
+      if (plan.location && !r.venue.location) r.venue.location = plan.location;
+      nights.set(id, { status: "ready", plan, pick: 0 });
+    } catch (err) {
+      nights.set(id, { status: "error", error: err.message, pick: 0 });
+    }
+  }
+  paintRooms();
+}
+
 function roomRow(r) {
   const v = r.venue;
   const mapUrl = v.location
@@ -249,6 +333,13 @@ function roomRow(r) {
         ${v.wikipedia ? `<li><a href="https://en.wikipedia.org/wiki/${encodeURIComponent(v.wikipedia.replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikipedia ↗</a></li>` : ""}
         ${mapUrl ? `<li><a href="${mapUrl}" target="_blank" rel="noopener">Map ↗</a></li>` : ""}
       </ul>
+      <div class="room__night">
+        <button class="btn btn--ghost btn--small" type="button" data-night="${esc(v.id)}"
+                aria-expanded="${ui.night === v.id}" aria-controls="${nightId(v)}">
+          ${ui.night === v.id ? "Hide the plan" : "Make a night of it"} <span aria-hidden="true">${ui.night === v.id ? "−" : "+"}</span>
+        </button>
+        ${ui.night === v.id ? nightHTML(v) : ""}
+      </div>
     </li>`;
 }
 
@@ -280,6 +371,7 @@ function venuesBody(p) {
     source: "log",
   }));
   const ranked = rankVenues([...rooms.venues, ...mine], p);
+  lastRanked = ranked;
   const counts = {};
   ranked.forEach((r) => (counts[r.size] = (counts[r.size] ?? 0) + 1));
   const list = ranked.filter((r) => ui.size === "all" || r.size === ui.size);
@@ -439,7 +531,7 @@ async function ensureRooms(p) {
 
 function keepFocus(el, fn) {
   const active = document.activeElement;
-  const sel = ["data-play", "data-size", "data-show-more"].find((a) => active?.hasAttribute?.(a));
+  const sel = ["data-play", "data-size", "data-show-more", "data-night", "data-night-pick"].find((a) => active?.hasAttribute?.(a));
   const value = sel ? active.getAttribute(sel) : null;
   fn();
   if (sel) el.querySelector(`[${sel}${value ? `="${CSS.escape(value)}"` : ""}]`)?.focus({ preventScroll: true });
@@ -585,6 +677,16 @@ export default {
       if ((el = find("[data-play]"))) return play(el.dataset.play);
       if ((el = find("[data-fav]"))) return addFavorite(el.dataset.fav);
       if ((el = find("[data-skip]"))) return skip(el.dataset.skip);
+      if ((el = find("[data-night-pick]"))) {
+        const n = nights.get(ui.night);
+        if (n) n.pick = Number(el.dataset.nightPick);
+        return paintRooms();
+      }
+      if ((el = find("[data-night]"))) return toggleNight(el.dataset.night);
+      if (find("[data-night-retry]")) {
+        nights.delete(ui.night);
+        return toggleNight(ui.night, { open: true });
+      }
       if ((el = find("[data-size]"))) {
         ui.size = el.dataset.size;
         return paintRooms();

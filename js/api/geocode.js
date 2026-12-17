@@ -27,6 +27,18 @@ export async function searchCity(text) {
   }));
 }
 
+/** A named place (e.g. a venue) within about 50 km of `near`, or null. */
+export async function findPlace(name, near) {
+  const box = [near.lon - 0.5, near.lat + 0.5, near.lon + 0.5, near.lat - 0.5].map((n) => n.toFixed(3)).join(",");
+  const url = `${BASE}/search?format=jsonv2&limit=1&bounded=1&viewbox=${box}&q=${encodeURIComponent(name)}`;
+  const [hit] = await fetchJSON(url, {
+    source: "the place search",
+    cacheKey: `place:${name.toLowerCase()}@${near.lat.toFixed(2)},${near.lon.toFixed(2)}`,
+    cacheMs: 30 * DAY,
+  });
+  return hit ? { lat: Number(hit.lat), lon: Number(hit.lon) } : null;
+}
+
 export async function reverse(lat, lon) {
   const url = `${BASE}/reverse?format=jsonv2&zoom=10&lat=${lat}&lon=${lon}`;
   const r = await fetchJSON(url, { source: "the place search" });

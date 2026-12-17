@@ -10,9 +10,8 @@ explains each pick.
   preview of each), plus the rooms near you where that sound plays. Every
   pick lists the reasons it made the cut.
 - **New batch:** Sound's artists and mixtape, and Sight's museums, can each deal a
-  fresh batch you haven't seen yet. On Sound, artists or a new
-  mixtape you haven't seen yet, drawn from a reserve of 100+ related artists
-  that loads in the background.
+  fresh batch you haven't seen yet. Sound's batches come from a reserve of
+  100+ related artists that loads in the background.
 - **Songs to try:** a 16-song mixtape from the artists who sound like your
   crate. It plays straight through, and each song says why it's on the tape.
 - **Your Lineup:** one page set like a festival poster. Your favorites
